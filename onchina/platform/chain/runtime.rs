@@ -1278,14 +1278,14 @@ pub async fn for_each_chain_private_institution_cid_at(
 /// 钱包先解析identity，再从实体岗位任职枚举候选；一人可有多个机构和岗位。
 pub(crate) async fn find_active_memberships(
     account: &str,
-) -> Result<Vec<ActiveMembership>, String> {
+) -> Result<Option<Vec<ActiveMembership>>, String> {
     let account = parse_account_id_bytes(account).ok_or("invalid signer account")?;
     let view = FinalizedChainView::connect().await?;
     let Some(person) =
         crate::chain_identity::read_active_cid_number_by_account_id_at(&view.storage(), account)
             .await?
     else {
-        return Ok(Vec::new());
+        return Ok(None);
     };
     let person = String::from_utf8(person).map_err(|_| "person CID is not UTF-8")?;
     // 先扫描真实任职记录筛选人员，再读取命中机构；不逐一查询全量机构目录。
@@ -1376,7 +1376,7 @@ pub(crate) async fn find_active_memberships(
     }
     result.sort_by_key(|m| m.candidate_id());
     result.dedup_by_key(|m| m.candidate_id());
-    Ok(result)
+    Ok(Some(result))
 }
 
 pub async fn finalized_block_hash() -> Result<[u8; 32], String> {

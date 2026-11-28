@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { ScannerView, createQrAssembler, SigningQr } from '@gmb/scanner-react';
-import { Button, Typography } from 'antd';
+import { Button, QRCode, Typography } from 'antd';
 import { ScanOutlined } from '@ant-design/icons';
 
 export interface CitizenSignaturePanelProps {
@@ -101,7 +101,7 @@ export function CitizenSignaturePanel({
             }}
           >
             {/* 占位只含固定非业务文本，不创建挑战或登录凭证。 */}
-            <SigningQr value={qrValue || 'ONCHINA_QR_PLACEHOLDER'} />
+            {qrValue ? <SigningQr value={qrValue} /> : <QRCode type="svg" value="ONCHINA_QR_PLACEHOLDER" size={256} color="#007A74" bgColor="#ffffff" errorLevel="M" bordered={false} style={{ padding: 32 }} />}
           </div>
         </div>
         <div style={{ marginTop: 14, textAlign: 'center' }}>

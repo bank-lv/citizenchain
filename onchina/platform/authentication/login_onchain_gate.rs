@@ -7,6 +7,7 @@ use crate::{authentication::repo, chain_runtime, *};
 use chrono::{DateTime, Duration, Utc};
 use uuid::Uuid;
 pub(super) enum GateError {
+    NoUser,
     NoAssignment,
     ChainUnreachable(String),
     BindingInvalid(String),
@@ -32,6 +33,11 @@ pub(super) enum GateOutcome {
 pub(super) fn gate_error_response(error: GateError) -> axum::response::Response {
     use axum::http::StatusCode;
     match error {
+        GateError::NoUser => api_error(
+            StatusCode::FORBIDDEN,
+            2002,
+            "该二维码没有链上用户，请更换账户后重试。",
+        ),
         GateError::NoAssignment | GateError::BindingMismatch => {
             api_error(StatusCode::FORBIDDEN, 2002, "没有当前有效的机构岗位任职")
         }
@@ -92,10 +98,19 @@ pub(super) async fn validate_login_identity(
     let memberships = chain_runtime::find_active_memberships(&normalized)
         .await
         .map_err(GateError::ChainUnreachable)?;
+    let memberships = require_memberships(memberships)?;
+    Ok((normalized, memberships))
+}
+
+// 无绑定用户与无有效任职分别拒绝，不能混为同一种登录错误。
+fn require_memberships(
+    memberships: Option<Vec<chain_runtime::ActiveMembership>>,
+) -> Result<Vec<chain_runtime::ActiveMembership>, GateError> {
+    let memberships = memberships.ok_or(GateError::NoUser)?;
     if memberships.is_empty() {
         return Err(GateError::NoAssignment);
     }
-    Ok((normalized, memberships))
+    Ok(memberships)
 }
 pub(super) async fn issue_session_after_onchain_gate(
     state: &AppState,
@@ -326,7 +341,9 @@ pub(crate) async fn revoke_stale_admin_sessions_once(db: &Db) -> Result<(), Stri
             Ok(s) => s,
             Err(_) => continue,
         };
-        let memberships = chain_runtime::find_active_memberships(&session.account_id).await?;
+        let memberships = chain_runtime::find_active_memberships(&session.account_id)
+            .await?
+            .unwrap_or_default();
         let current = memberships.iter().any(|m| {
             m.person_cid == session.person_cid
                 && m.cid_number == session.institution_cid_number
@@ -349,4 +366,30 @@ pub(crate) async fn revoke_stale_admin_sessions_once(db: &Db) -> Result<(), Stri
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod login_tests {
+    use super::*;
+    #[tokio::test]
+    async fn absent_identity_and_missing_assignment_have_distinct_errors() {
+        let absent = require_memberships(None).err().unwrap();
+        assert!(matches!(absent, GateError::NoUser));
+        let response = gate_error_response(absent);
+        assert_eq!(response.status(), axum::http::StatusCode::FORBIDDEN);
+        let body = axum::body::to_bytes(response.into_body(), 4096)
+            .await
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["message"], "该二维码没有链上用户，请更换账户后重试。");
+        assert_eq!(body["errorCode"], "ONCHINA_LOGIN_USER_NOT_ONCHAIN");
+        let no_job = require_memberships(Some(Vec::new())).err().unwrap();
+        assert!(matches!(no_job, GateError::NoAssignment));
+        let response = gate_error_response(no_job);
+        let body = axum::body::to_bytes(response.into_body(), 4096)
+            .await
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["message"], "没有当前有效的机构岗位任职");
+    }
 }

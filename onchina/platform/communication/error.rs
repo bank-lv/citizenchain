@@ -33,6 +33,7 @@ fn onchina_error_code(status: StatusCode, message: &str) -> &'static str {
         "sign request expired" => "ONCHINA_LOGIN_CHALLENGE_EXPIRED",
         "account_id must match targeted account_id" => "ONCHINA_LOGIN_SIGNER_MISMATCH",
         "login signature verify failed" => "ONCHINA_LOGIN_SIGNATURE_VERIFY_FAILED",
+        "该二维码没有链上用户，请更换账户后重试。" => "ONCHINA_LOGIN_USER_NOT_ONCHAIN",
         "chain unreachable" => "ONCHINA_LOGIN_CHAIN_UNREACHABLE",
         "desktop governance institution is not supported by OnChina" => {
             "ONCHINA_LOGIN_DESKTOP_GOVERNANCE_UNSUPPORTED"

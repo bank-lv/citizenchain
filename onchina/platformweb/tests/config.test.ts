@@ -38,3 +38,11 @@ it('办证授权只属于运行期，构建无需启动宿主或配置证书', a
     expect(config.preview.proxy).toBeUndefined();
   } finally { vi.unstubAllEnvs(); }
 });
+
+it('实际生产HTML允许二维码WASM而不开放任意脚本求值', () => {
+  const html=readFileSync(resolve(import.meta.dirname,'../workspace/index.html'),'utf8');
+  const policy=html.match(/content="(default-src[^"\n]+)"/)![1]!;
+  const script=policy.split(';').find(value=>value.trim().startsWith('script-src'))!;
+  expect(script.trim().split(/\s+/)).toEqual(['script-src',"'self'","'wasm-unsafe-eval'"]);
+  expect(script).not.toContain("'unsafe-eval'");
+});

@@ -1,7 +1,21 @@
 // 统一规范用户提示及API错误文案，控制重复提示。
 
-import { message, Modal } from 'antd';
+import { message, Modal, unstableSetRender } from 'antd';
 import { createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+
+// Ant Design 官方微应用方案：React 19 的静态提示与弹窗使用 createRoot。
+const roots = new WeakMap<Element | DocumentFragment, Root>();
+unstableSetRender((node, container) => {
+  const root = roots.get(container) ?? createRoot(container);
+  roots.set(container, root);
+  root.render(node);
+  return async () => {
+    await new Promise(resolve => setTimeout(resolve, 0));
+    root.unmount();
+    roots.delete(container);
+  };
+});
 import { IdentityCidText } from '../codes/identityCid';
 import type { ArgsProps } from 'antd/es/message';
 import type { ModalFuncProps } from 'antd';
@@ -158,6 +172,7 @@ function translateErrorCode(code: string): string | null {
     ONCHINA_LOGIN_COMPLETE_FAILED: '登录签名响应处理失败，请查看服务日志',
     ONCHINA_LOGIN_RESULT_SAVE_FAILED: '登录结果保存失败，请稍后重试',
     ONCHINA_LOGIN_RESULT_QUERY_FAILED: '查询登录结果失败，请稍后重试',
+    ONCHINA_LOGIN_USER_NOT_ONCHAIN: '该二维码没有链上用户，请更换账户后重试。',
     ONCHINA_LOGIN_CHAIN_UNREACHABLE: '无法连接区块链节点，请确认节点已启动并同步',
     ONCHINA_LOGIN_NODE_BINDING_REQUIRED: '请先确认本节点绑定机构',
     ONCHINA_LOGIN_NODE_BINDING_MISSING: '本节点尚未绑定机构，请重新扫码登录并确认绑定',

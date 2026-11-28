@@ -13,7 +13,6 @@ import { writeStoredAuth } from './storage';
 import { parseSignedLoginPayload } from '../qr/parseSignedPayload';
 import { CitizenSignaturePanel } from '../qr/CitizenSignaturePanel';
 import { parseQrEnvelope } from '../qr/citizenQr';
-import type { AccountIdCodeBody } from '../qr/citizenQr';
 import type { AdminAuth } from './types';
 import type { AdminIdentifyResult, AdminQrSignRequestResult, NodeBindingRequired } from './api';
 import {
@@ -32,18 +31,12 @@ function createSessionId(): string {
   return `sid-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-/// 账户短址（首 6 后 6），只用于让操作员核对扫到的是哪个账户。
-function shortAccountId(accountId: string): string {
-  return accountId.length > 16
-    ? `${accountId.slice(0, 8)}…${accountId.slice(-6)}`
-    : accountId;
-}
-
 export function LoginView() {
   const { auth, setAuth } = useAuth();
   const [pendingQrLogin, setPendingQrLogin] = useState<AdminQrSignRequestResult | null>(null);
   const [pendingBinding, setPendingBinding] = useState<NodeBindingRequired | null>(null);
-  const [displayName, setDisplayName] = useState('');
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  const remainingSeconds = pendingQrLogin ? Math.max(0, pendingQrLogin.expiresAt - now) : 0;
   const [selectedCandidateId, setSelectedCandidateId] = useState('');
   const [challengeLoading, setChallengeLoading] = useState(false);
   const [scanSubmitting, setScanSubmitting] = useState(false);
@@ -74,7 +67,6 @@ export function LoginView() {
     setPendingQrLogin(null);
     setPendingBinding(null);
     setSelectedCandidateId('');
-    setDisplayName('');
     notice.success('登录成功');
   }, [setAuth]);
 
@@ -89,7 +81,6 @@ export function LoginView() {
           `必须扫描 QR_V1 账户码（钱包 → 账户详情右上角二维码），当前类型为 ${walletCode.kind}`,
         );
       }
-      const body = walletCode.body as AccountIdCodeBody;
       const sessionId = createSessionId();
       const origin = window.location.origin;
       const challenge = await createAdminQrSignRequest({
@@ -97,14 +88,11 @@ export function LoginView() {
         origin,
         sessionId: sessionId,
       });
-      // 账户码不带显示名，这里展示账户短址供操作员核对扫到的是哪个账户；
-      // 管理员姓名在会话签发后由链上/数据库记录提供，不信二维码自述。
-      setDisplayName(shortAccountId(body.account_id));
+      setNow(Math.floor(Date.now() / 1000));
       setPendingQrLogin(challenge);
       notice.success('已生成该账户登录二维码');
     } catch (err) {
       notice.error(err, '账户码读取失败');
-      setDisplayName('');
       setPendingQrLogin(null);
     } finally {
       setChallengeLoading(false);
@@ -113,7 +101,6 @@ export function LoginView() {
 
   const resetIdentityScan = () => {
     setPendingQrLogin(null);
-    setDisplayName('');
   };
 
   const onCompleteSignedLogin = useCallback(async (raw: string) => {
@@ -175,6 +162,18 @@ export function LoginView() {
     }
   };
 
+  // 倒计时只读服务端截止时间；网络重试不会延长挑战的有效期。
+  useEffect(() => {
+    if (!pendingQrLogin) return;
+    const timer = window.setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, [pendingQrLogin]);
+  useEffect(() => {
+    if (!pendingQrLogin || remainingSeconds > 0) return;
+    setPendingQrLogin(null);
+    notice.warning('二维码已过期，请重新识别账户码');
+  }, [pendingQrLogin, remainingSeconds]);
+
   // QR 后台轮询 effect
   useEffect(() => {
     if (auth || !pendingQrLogin) return;
@@ -194,7 +193,6 @@ export function LoginView() {
           window.clearInterval(timer);
           notice.warning('二维码已过期，请重新识别账户码');
           setPendingQrLogin(null);
-          setDisplayName('');
           return;
         }
         if (status.status === 'SUCCESS' && status.accessToken && status.admin) {
@@ -272,7 +270,7 @@ export function LoginView() {
           qrValue={pendingQrLogin?.loginQrPayload}
           qrHint={
             pendingQrLogin
-              ? `${displayName} · 有效期至 ${new Date(pendingQrLogin.expiresAt * 1000).toLocaleTimeString()}`
+              ? `${remainingSeconds}秒`
               : '生成的登录挑战码，仅该钱包账户可以签名。'
           }
           scannerTitle={pendingQrLogin ? '签名响应' : '登录用户'}
@@ -286,7 +284,7 @@ export function LoginView() {
           onPrimaryAction={resetIdentityScan}
           scannerButtonText={pendingQrLogin ? '扫描签名响应' : '识别账户码'}
           scannerRequiresQr={pendingQrLogin !== null}
-          scannerDisabled={challengeLoading || scanSubmitting}
+          scannerDisabled={challengeLoading || scanSubmitting || (pendingQrLogin !== null && remainingSeconds === 0)}
           scannerLoading={challengeLoading || scanSubmitting}
           onDetected={pendingQrLogin ? onCompleteSignedLogin : onScanIdentity}
           onScannerError={(msg) => notice.error(msg)}
