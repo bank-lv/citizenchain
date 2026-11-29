@@ -1,7 +1,7 @@
 // 展示机构其他账户及其公开余额资料。
 
 import { IdentityCidText } from '../client/identityCid';
-import { accountIdToSs58 } from "../client/ss58";
+import { accountIdToCc58 } from "../client/cc58";
 import { formatBalance } from "../client/format";
 import type { AccountWithBalance } from "./types";
 
@@ -35,7 +35,7 @@ export function OtherAccountsListPage({ cidNumber, otherAccounts, onBack }: Prop
                   </span>
                 )}
               </div>
-              <code className="institution-card-address">{accountIdToSs58(acc.accountId)}</code>
+              <code className="institution-card-address">{accountIdToCc58(acc.accountId)}</code>
               <span className="muted">余额:{formatBalance(acc.balanceFen)}</span>
             </div>
           ))}

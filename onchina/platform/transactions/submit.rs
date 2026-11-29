@@ -2,7 +2,7 @@
 
 use codec::Encode;
 use serde_json::{json, Value};
-use sp_core::crypto::Ss58Codec;
+use sp_core::crypto::Cc58Codec;
 use subxt::tx::SubmittableTransaction;
 
 use super::chain_url::{chain_http_url, chain_ws_url, online_client};
@@ -128,17 +128,17 @@ pub(crate) async fn fetch_genesis_hash() -> Result<[u8; 32], String> {
     <[u8; 32]>::try_from(bytes.as_slice()).map_err(|_| "genesis hash must be 32 bytes".to_string())
 }
 
-fn public_key_to_ss58(account_id: &str) -> Result<String, String> {
+fn public_key_to_cc58(account_id: &str) -> Result<String, String> {
     let public = chain_signing::parse_sr25519_public_key(account_id)?;
-    Ok(public.to_ss58check_with_version(sp_core::crypto::Ss58AddressFormat::custom(2027)))
+    Ok(public.to_cc58check_with_version(sp_core::crypto::Cc58AddressFormat::custom(2027)))
 }
 
 /// 实时读链上 nonce(死规则 P-SIGN-001:nonce 只来自链,不缓存不自增)。
 pub(crate) async fn fetch_nonce(account_id: &str) -> Result<u32, String> {
-    let ss58 = public_key_to_ss58(account_id)?;
+    let cc58 = public_key_to_cc58(account_id)?;
     let result = rpc_post(
         "system_accountNextIndex",
-        Value::Array(vec![Value::from(ss58)]),
+        Value::Array(vec![Value::from(cc58)]),
     )
     .await?;
     result

@@ -36,7 +36,7 @@ export interface SignResponseBody {
   current_account_signature?: string;
 }
 
-/** 用户码 body:身份主键 + 其当前绑定账户。不含昵称与 SS58(见 spec 第 6 节)。 */
+/** 用户码 body:身份主键 + 其当前绑定账户。不含昵称与 CC58(见 spec 第 6 节)。 */
 export interface UserContactBody {
   cid_number: string;
   account_id: string;

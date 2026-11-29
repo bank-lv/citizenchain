@@ -1,7 +1,7 @@
 {
-  "_comment": "账户派生固定金标（GMB，SS58=2027）。生产算法由 runtime/primitives/src/account_derive.rs 定义；现有机构账户须与 src/china/*.rs 的冻结常量逐字节一致。InstitutionNamed 和 Personal 由所属 Rust 测试的真实派生接口核验，入口为 runtime/primitives/tests/account_derive_golden.rs。本文件归代码所有者测试目录；镜像同步真实向量，不重新生成或改写创世账户。",
+  "_comment": "账户派生固定金标（GMB，CC58=2027）。生产算法由 runtime/primitives/src/account_derive.rs 定义；现有机构账户须与 src/china/*.rs 的冻结常量逐字节一致。InstitutionNamed 和 Personal 由所属 Rust 测试的真实派生接口核验，入口为 runtime/primitives/tests/account_derive_golden.rs。本文件归代码所有者测试目录；镜像同步真实向量，不重新生成或改写创世账户。",
   "domain": "GMB",
-  "ss58_format": 2027,
+  "cc58_format": 2027,
   "vectors": [
     {
       "account_id": "0x7c0c099ee4df10c5bd3f618ddf132b6d15390fa27d2c1369f70aeb6b5f3907e5",

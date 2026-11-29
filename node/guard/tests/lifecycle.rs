@@ -468,7 +468,7 @@ fn institution_layout_conversion_keeps_genesis_identity_rules() {
         let name = institution_protocol_account_name(*kind);
         let address = institution_kind_by_name(&cid, name)
             .unwrap()
-            .derive(SS58_FORMAT);
+            .derive(CC58_FORMAT);
         accounts.insert(
             storage_key::institution_account_id(Namespace::Private, &cid, name),
             InstitutionAccountRecord {

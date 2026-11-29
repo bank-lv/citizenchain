@@ -208,7 +208,7 @@ fn fixture_bodies_use_exact_single_letter_keys() {
 fn fixtures_contain_no_legacy_long_field_names() {
     const LEGACY: [&str; 5] = [
         "cid_number",
-        "ss58_address",
+        "cc58_address",
         "display_name",
         "recipient_name",
         "account_id",

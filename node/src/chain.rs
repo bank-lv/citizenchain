@@ -27,7 +27,7 @@ pub fn fresh_genesis_config() -> Result<ChainSpec, String> {
         "fresh genesis 需要 WASM_BINARY；请通过 WASM_FILE 指向最新 CI WASM 后再构建".to_string()
     })?;
     let mut properties = Properties::new();
-    properties.insert("ss58Format".into(), serde_json::json!(2027));
+    properties.insert("cc58Format".into(), serde_json::json!(2027));
     properties.insert("tokenDecimals".into(), serde_json::json!(2));
     properties.insert("tokenSymbol".into(), serde_json::json!("GMB"));
 

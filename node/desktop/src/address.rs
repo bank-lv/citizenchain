@@ -15,16 +15,16 @@ pub fn decode_hex_32_with_optional_0x(input: &str) -> Result<[u8; 32], String> {
     decode_hex_32_raw(raw)
 }
 
-pub fn decode_ss58_prefix(data: &[u8]) -> Result<(u16, usize), String> {
+pub fn decode_cc58_prefix(data: &[u8]) -> Result<(u16, usize), String> {
     if data.is_empty() {
-        return Err("SS58 地址为空".to_string());
+        return Err("CC58 地址为空".to_string());
     }
     let first = data[0];
     match first {
         0..=63 => Ok((first as u16, 1)),
         64..=127 => {
             if data.len() < 2 {
-                return Err("SS58 地址格式无效".to_string());
+                return Err("CC58 地址格式无效".to_string());
             }
             let second = data[1];
             let prefix = (((first & 0x3f) as u16) << 2)
@@ -32,7 +32,7 @@ pub fn decode_ss58_prefix(data: &[u8]) -> Result<(u16, usize), String> {
                 | (((second & 0x3f) as u16) << 8);
             Ok((prefix, 2))
         }
-        _ => Err("SS58 地址格式无效".to_string()),
+        _ => Err("CC58 地址格式无效".to_string()),
     }
 }
 

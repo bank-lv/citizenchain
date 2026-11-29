@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { formatBalance } from "../client/format";
-import { accountIdToSs58 } from "../client/ss58";
+import { accountIdToCc58 } from "../client/cc58";
 import type { MultisigTransferProposalDetails } from "./types";
 
 type TransferDetailCardProps = {
@@ -29,12 +29,12 @@ function TransferDetailCard({
       <div className="proposal-transfer-route">
         <div className="proposal-transfer-field proposal-transfer-source">
           <span className="proposal-transfer-label">转出账户</span>
-          <code className="proposal-transfer-value">{accountIdToSs58(fundingAccountId)}</code>
+          <code className="proposal-transfer-value">{accountIdToCc58(fundingAccountId)}</code>
         </div>
         <div className="proposal-transfer-field proposal-transfer-destination">
           <span className="proposal-transfer-label">收款账户</span>
           {beneficiaryAccountId
-            ? <code className="proposal-transfer-value">{accountIdToSs58(beneficiaryAccountId)}</code>
+            ? <code className="proposal-transfer-value">{accountIdToCc58(beneficiaryAccountId)}</code>
             : <span className="proposal-transfer-value">本机构主账户</span>}
         </div>
         {remark != null && (
@@ -46,7 +46,7 @@ function TransferDetailCard({
         {proposerAccountId && (
           <div className="proposal-transfer-field proposal-transfer-proposer">
             <span className="proposal-transfer-label">发起人</span>
-            <code className="proposal-transfer-value">{accountIdToSs58(proposerAccountId)}</code>
+            <code className="proposal-transfer-value">{accountIdToCc58(proposerAccountId)}</code>
           </div>
         )}
       </div>

@@ -1,7 +1,7 @@
 // 展示清算行机构详情和对应账户操作入口。
 
 import { IdentityCidText } from '../client/identityCid';
-import { accountIdToSs58 } from "../client/ss58";
+import { accountIdToCc58 } from "../client/cc58";
 import { formatBalance } from "../client/format";
 import { sanitizeError } from "../client/tauri";
 import { offchainApi } from "../offchain/api";
@@ -129,7 +129,7 @@ export function ClearingBankInstitutionDetailPage({
             <dt>注册区块</dt>
             <dd>#{nodeInfo.registeredAt}</dd>
             <dt>声明账户</dt>
-            <dd><code>{accountIdToSs58(nodeInfo.registrarAccountId)}</code></dd>
+            <dd><code>{accountIdToCc58(nodeInfo.registrarAccountId)}</code></dd>
           </dl>
         </div>
       )}
@@ -145,7 +145,7 @@ export function ClearingBankInstitutionDetailPage({
 
         <div className="metric-card">
           <div className="metric-label">
-            主账户 <code className="metric-label-id">{accountIdToSs58(detail.mainAccountInfo.accountId)}</code>
+            主账户 <code className="metric-label-id">{accountIdToCc58(detail.mainAccountInfo.accountId)}</code>
           </div>
           <div className="metric-value">{formatBalance(detail.mainAccountInfo.balanceFen)}</div>
         </div>
@@ -159,7 +159,7 @@ export function ClearingBankInstitutionDetailPage({
 
         <div className="metric-card">
           <div className="metric-label">
-            费用账户 <code className="metric-label-id">{accountIdToSs58(detail.feeAccountInfo.accountId)}</code>
+            费用账户 <code className="metric-label-id">{accountIdToCc58(detail.feeAccountInfo.accountId)}</code>
           </div>
           <div className="metric-value">{formatBalance(detail.feeAccountInfo.balanceFen)}</div>
         </div>

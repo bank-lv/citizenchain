@@ -2,7 +2,7 @@
 
 import { IdentityCidInput } from '@gmb/onchina-platform/controls/IdentityCidInput';
 import { IdentityCidText } from '@gmb/onchina-platform/codes/identityCid';
-import { encodeSs58 } from '@gmb/onchina-platform/codes/ss58';
+import { encodeCc58 } from '@gmb/onchina-platform/codes/cc58';
 // 注册局顶层视图 —— activeView === 'citizens' 分支。
 // 包含:citizen 列表 + 搜索栏 + 表格 + 直接录入公民弹窗。
 
@@ -212,7 +212,7 @@ export function CitizensView() {
       title: '绑定钱包账户',
       dataIndex: 'accountId',
       align: 'center',
-      render: (accountId: string | null | undefined) => accountId ? encodeSs58(accountId) : '-',
+      render: (accountId: string | null | undefined) => accountId ? encodeCc58(accountId) : '-',
     },
     {
       title: '投票状态',

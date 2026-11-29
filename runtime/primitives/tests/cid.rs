@@ -522,8 +522,8 @@ fn cid_u32_year_preserves_legacy_numbers_and_derived_accounts() {
         assert_eq!(cid, expected);
         assert_eq!(crate::cid::number::parse_cid_number_parts(expected).unwrap().year, year);
         assert_eq!(
-            AccountKind::InstitutionMain { cid_number: cid.as_bytes() }.derive(crate::core_const::SS58_FORMAT),
-            AccountKind::InstitutionMain { cid_number: expected.as_bytes() }.derive(crate::core_const::SS58_FORMAT),
+            AccountKind::InstitutionMain { cid_number: cid.as_bytes() }.derive(crate::core_const::CC58_FORMAT),
+            AccountKind::InstitutionMain { cid_number: expected.as_bytes() }.derive(crate::core_const::CC58_FORMAT),
         );
     }
 }

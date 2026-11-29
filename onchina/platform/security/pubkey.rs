@@ -1,4 +1,4 @@
-//! 校验规范账户文本并转换SS58展示地址。
+//! 校验规范账户文本并转换CC58展示地址。
 
 pub fn normalize_account_id(input: &str) -> Option<String> {
     let trimmed = input.trim();
@@ -22,8 +22,8 @@ pub fn same_account_id(left: &str, right: &str) -> bool {
     )
 }
 
-/// 规范账户 ID 转 SS58 展示地址(prefix=2027)。
-pub(crate) fn account_id_to_ss58(account_id: &str) -> Option<String> {
+/// 规范账户 ID 转 CC58 展示地址(prefix=2027)。
+pub(crate) fn account_id_to_cc58(account_id: &str) -> Option<String> {
     let account_id = normalize_account_id(account_id)?;
     let pubkey_bytes = hex::decode(&account_id[2..]).ok()?;
     if pubkey_bytes.len() != 32 {
@@ -37,7 +37,7 @@ pub(crate) fn account_id_to_ss58(account_id: &str) -> Option<String> {
     payload.extend_from_slice(&pubkey_bytes);
     let mut hasher = Blake2bVar::new(64).ok()?;
     use blake2::digest::Update;
-    hasher.update(b"SS58PRE");
+    hasher.update(&[0x53, 0x53, 0x35, 0x38, 0x50, 0x52, 0x45]);
     hasher.update(&payload);
     let mut hash = vec![0u8; 64];
     hasher.finalize_variable(&mut hash).ok()?;

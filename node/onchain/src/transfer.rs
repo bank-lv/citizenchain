@@ -56,7 +56,7 @@ pub fn build_transfer_call(mode: crate::types::TransferMode, items: &[crate::typ
     let mut fees = 0u128;
     for item in items {
         if item.to_address.len()>64 {return Err("收款地址过长".into());}
-        let account = nodeclient::signing::account_id_from_ss58_address(&item.to_address)?;
+        let account = nodeclient::signing::account_id_from_cc58_address(&item.to_address)?;
         let amount = parse_amount_fen(&item.amount_fen)?;
         validate_transfer_remark(&item.remark)?;
         total = total.checked_add(amount).ok_or("本金合计溢出")?;
@@ -89,7 +89,7 @@ pub(crate) fn normalize_transfers(account_id: &str, mode: crate::types::Transfer
         if item.to_address.len()>64 {return Err("收款地址过长".into());}
         let recipient = nodeclient::signing::resolve_recipient_account_id(&item.to_address)?;
         if format!("0x{}", hex::encode(recipient)) == account_id { return Err("收款账户不能与付款账户相同".into()); }
-        item.to_address = nodeclient::signing::account_id_to_ss58(&recipient)?;
+        item.to_address = nodeclient::signing::account_id_to_cc58(&recipient)?;
         let amount = parse_amount_fen(&item.amount_fen)?;
         validate_transfer_remark(&item.remark)?;
         total = total.checked_add(amount).ok_or("本金合计溢出")?;

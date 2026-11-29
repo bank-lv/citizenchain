@@ -1,7 +1,7 @@
 // 协调转账审阅、冷热签名、提交和执行结果展示。
 
 import { signatureSecondsRemaining } from '../client/citizenQr';
-import { accountIdToSs58 } from "../client/ss58";
+import { accountIdToCc58 } from "../client/cc58";
 import { sanitizeError } from "../client/tauri";
 import { CitizenSignaturePanel } from "../desktop/signing";
 import { transactionApi as api } from "./api";
@@ -148,7 +148,7 @@ export function TransferSigningFlow({ wallet, executionFee = true, mode, transfe
             <div className="transfer-signing-summary">
               <div className="transfer-signing-row">
                 <span className="transfer-signing-label">付款地址</span>
-                <span className="transfer-signing-value">{accountIdToSs58(wallet.accountId)}</span>
+                <span className="transfer-signing-value">{accountIdToCc58(wallet.accountId)}</span>
               </div>
               <div className="transfer-signing-row"><span className="transfer-signing-label">交易模式</span><span className="transfer-signing-value">{mode === 'batch_all' ? '整批成功' : mode === 'force_batch' ? '逐笔成功' : mode === 'batch' ? '遇错停止' : '单笔转账'}</span></div>
               {transfers.map((item, index) => <div className="transfer-signing-item" key={index}>

@@ -6,7 +6,7 @@ import './styles.css';
 import { proposalApi } from '../proposal/api';
 import { sanitizeError } from "../client/tauri";
 import { formatBalance } from "../client/format";
-import { accountIdToSs58 } from "../client/ss58";
+import { accountIdToCc58 } from "../client/cc58";
 import { MetricHelp } from '../desktop/MetricHelp';
 import { rolesApi } from "./roles";
 import { CreateMultisigTransferPage } from "../multisig/CreateProposalPage";
@@ -458,7 +458,7 @@ export function InstitutionDetailPage({ cidNumber, onBack, onOpenAssignments, on
             {accounts.map(({ name, accountId, balanceFen }) => (
               <tr key={name}>
                 <th scope="row">{name}</th>
-                <td><code>{accountId ? accountIdToSs58(accountId) : '—'}</code></td>
+                <td><code>{accountId ? accountIdToCc58(accountId) : '—'}</code></td>
                 <td>{balanceFen == null ? '—' : formatBalance(balanceFen).replace(/ 元$/, '')}</td>
               </tr>
             ))}

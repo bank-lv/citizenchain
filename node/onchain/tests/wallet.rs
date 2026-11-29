@@ -62,13 +62,13 @@ fn wallet_store_uses_account_id_and_required_sign_mode() {
 #[test]
 fn wallet_store_rejects_old_or_missing_mode_fields() {
     let old_kind = format!(
-        r#"{{"wallets":[{{"name":"旧钱包","kind":"cold","ss58Address":"x","accountId":"{ACCOUNT_ID}","createdAt":1}}],"activeAccountId":null}}"#
+        r#"{{"wallets":[{{"name":"旧钱包","kind":"cold","cc58Address":"x","accountId":"{ACCOUNT_ID}","createdAt":1}}],"activeAccountId":null}}"#
     );
     let missing_mode = format!(
-        r#"{{"wallets":[{{"name":"旧钱包","ss58Address":"x","accountId":"{ACCOUNT_ID}","createdAt":1}}],"activeAccountId":null}}"#
+        r#"{{"wallets":[{{"name":"旧钱包","cc58Address":"x","accountId":"{ACCOUNT_ID}","createdAt":1}}],"activeAccountId":null}}"#
     );
     let random_id = format!(
-        r#"{{"wallets":[{{"id":"legacy","name":"旧钱包","signMode":"cold","ss58Address":"x","accountId":"{ACCOUNT_ID}","createdAt":1}}],"activeAccountId":null}}"#
+        r#"{{"wallets":[{{"id":"legacy","name":"旧钱包","signMode":"cold","cc58Address":"x","accountId":"{ACCOUNT_ID}","createdAt":1}}],"activeAccountId":null}}"#
     );
 
     assert!(serde_json::from_str::<WalletStore>(&old_kind).is_err());
@@ -95,7 +95,7 @@ fn current_store_round_trips_without_rewriting() {
 #[test]
 fn current_store_rejects_legacy_and_ambiguous_fields() {
     let legacy = format!(
-        r#"{{"wallets":[{{"id":"old","name":"旧钱包","kind":"cold","deletable":true,"ss58_address":"x","account_id":"{ACCOUNT_ID}","createdAt":1}}],"activeId":"old"}}"#
+        r#"{{"wallets":[{{"id":"old","name":"旧钱包","kind":"cold","deletable":true,"cc58_address":"x","account_id":"{ACCOUNT_ID}","createdAt":1}}],"activeId":"old"}}"#
     );
     assert!(decode_store(&legacy).is_err());
     let store = WalletStore {
@@ -113,7 +113,7 @@ fn current_store_rejects_legacy_and_ambiguous_fields() {
         malformed["wallets"][0][field] = serde_json::Value::String(invalid.to_string());
         assert!(decode_store(&malformed.to_string()).is_err());
     }
-    for field in ["ss58Address", "createdAt"] {
+    for field in ["cc58Address", "createdAt"] {
         let mut shadow = value.clone();
         shadow["wallets"][0]
             .as_object_mut()

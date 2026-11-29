@@ -7,7 +7,7 @@ pub(crate) fn build_propose_transfer_sign_request(
     actor_cid_number: &str,
     proposer_role_code: &str,
     institution_account_id: &str,
-    beneficiary_ss58_address: &str,
+    beneficiary_cc58_address: &str,
     amount_yuan: f64,
     remark: &str,
 ) -> Result<nodeclient::signing::VoteSignRequestResult, String> {
@@ -29,7 +29,7 @@ pub(crate) fn build_propose_transfer_sign_request(
     }
 
     let beneficiary_bytes =
-        nodeclient::signing::resolve_recipient_account_id(beneficiary_ss58_address)?;
+        nodeclient::signing::resolve_recipient_account_id(beneficiary_cc58_address)?;
 
     let institution_account_id =
         crate::account::institution_account_from_id(institution_account_id)?;
@@ -59,7 +59,7 @@ pub(crate) fn build_propose_safety_fund_sign_request(
     actor_cid_number: &str,
     proposer_role_code: &str,
     institution_account_id: &str,
-    beneficiary_ss58_address: &str,
+    beneficiary_cc58_address: &str,
     amount_yuan: f64,
     remark: &str,
 ) -> Result<nodeclient::signing::VoteSignRequestResult, String> {
@@ -70,7 +70,7 @@ pub(crate) fn build_propose_safety_fund_sign_request(
         actor_cid_number,
         proposer_role_code,
         institution_account_id,
-        beneficiary_ss58_address,
+        beneficiary_cc58_address,
         amount_yuan,
         remark,
     )?;
@@ -112,7 +112,7 @@ pub(crate) fn build_safety_fund_call_data(
     actor_cid_number: &str,
     proposer_role_code: &str,
     institution_account_id: &str,
-    beneficiary_ss58_address: &str,
+    beneficiary_cc58_address: &str,
     amount_yuan: f64,
     remark: &str,
 ) -> Result<Vec<u8>, String> {
@@ -128,7 +128,7 @@ pub(crate) fn build_safety_fund_call_data(
         ));
     }
     let beneficiary_bytes =
-        nodeclient::signing::resolve_recipient_account_id(beneficiary_ss58_address)?;
+        nodeclient::signing::resolve_recipient_account_id(beneficiary_cc58_address)?;
     let institution_account_id =
         crate::account::institution_account_from_id(institution_account_id)?;
     let actor_cid = encode_actor_cid(actor_cid_number)?;

@@ -12,7 +12,7 @@ pub async fn build_multisig_transfer_request(
     actor_cid_number: String,
     proposer_role_code: String,
     institution_account_id: String,
-    beneficiary_ss58_address: String,
+    beneficiary_cc58_address: String,
     amount_yuan: f64,
     remark: String,
 ) -> Result<nodeclient::signing::VoteSignRequestResult, String> {
@@ -26,7 +26,7 @@ pub async fn build_multisig_transfer_request(
             &actor_cid_number,
             &proposer_role_code,
             &institution_account_id,
-            &beneficiary_ss58_address,
+            &beneficiary_cc58_address,
             amount_yuan,
             &remark,
         )
@@ -45,7 +45,7 @@ pub async fn submit_multisig_transfer(
     actor_cid_number: String,
     proposer_role_code: String,
     institution_account_id: String,
-    beneficiary_ss58_address: String,
+    beneficiary_cc58_address: String,
     amount_yuan: f64,
     remark: String,
     sign_nonce: u32,
@@ -59,7 +59,7 @@ pub async fn submit_multisig_transfer(
     tauri::async_runtime::spawn_blocking(move || {
         let amount_fen = (amount_yuan * 100.0).round() as u128;
         let beneficiary_bytes =
-            nodeclient::signing::resolve_recipient_account_id(&beneficiary_ss58_address)?;
+            nodeclient::signing::resolve_recipient_account_id(&beneficiary_cc58_address)?;
         let remark_bytes = remark.as_bytes();
         let institution_account_id =
             crate::account::institution_account_from_id(&institution_account_id)?;
@@ -94,7 +94,7 @@ pub async fn build_multisig_safety_fund_request(
     actor_cid_number: String,
     proposer_role_code: String,
     institution_account_id: String,
-    beneficiary_ss58_address: String,
+    beneficiary_cc58_address: String,
     amount_yuan: f64,
     remark: String,
 ) -> Result<nodeclient::signing::VoteSignRequestResult, String> {
@@ -108,7 +108,7 @@ pub async fn build_multisig_safety_fund_request(
             &actor_cid_number,
             &proposer_role_code,
             &institution_account_id,
-            &beneficiary_ss58_address,
+            &beneficiary_cc58_address,
             amount_yuan,
             &remark,
         )
@@ -127,7 +127,7 @@ pub async fn submit_multisig_safety_fund(
     actor_cid_number: String,
     proposer_role_code: String,
     institution_account_id: String,
-    beneficiary_ss58_address: String,
+    beneficiary_cc58_address: String,
     amount_yuan: f64,
     remark: String,
     sign_nonce: u32,
@@ -143,7 +143,7 @@ pub async fn submit_multisig_safety_fund(
             &actor_cid_number,
             &proposer_role_code,
             &institution_account_id,
-            &beneficiary_ss58_address,
+            &beneficiary_cc58_address,
             amount_yuan,
             &remark,
         )?;

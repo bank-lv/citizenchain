@@ -1,4 +1,4 @@
-//! 验证规范账户文本、准确比较及SS58展示转换。
+//! 验证规范账户文本、准确比较及CC58展示转换。
 
 use super::*;
 
@@ -23,9 +23,9 @@ fn account_comparison_has_no_case_or_prefix_fallback() {
 }
 
 #[test]
-fn ss58_is_derived_without_changing_account_id() {
-    let ss58_address = account_id_to_ss58(ACCOUNT_ID).expect("规范账户应能派生展示地址");
-    assert!(!ss58_address.starts_with("0x"));
+fn cc58_is_derived_without_changing_account_id() {
+    let cc58_address = account_id_to_cc58(ACCOUNT_ID).expect("规范账户应能派生展示地址");
+    assert!(!cc58_address.starts_with("0x"));
     assert_eq!(
         normalize_account_id(ACCOUNT_ID).as_deref(),
         Some(ACCOUNT_ID)

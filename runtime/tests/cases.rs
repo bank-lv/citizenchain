@@ -909,7 +909,7 @@ fn fsc_genesis_governance_enables_fcsf_multisig_transfer() {
             AccountKind::InstitutionFederalCitizenSecurityFund {
                 cid_number: fsc.cid_number.as_bytes(),
             }
-            .derive(primitives::core_const::SS58_FORMAT),
+            .derive(primitives::core_const::CC58_FORMAT),
         );
         assert!(RuntimeInstitutionAsset::can_spend(
             &fcsf,

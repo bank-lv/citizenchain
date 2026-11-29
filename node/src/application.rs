@@ -44,7 +44,7 @@ pub fn run_desktop() {
             crate::platform::stop_onchina_platform,
             nodecontrol::reward::get_reward_account,
             nodecontrol::reward::set_reward_account,
-            nodecontrol::reward::get_local_miner_ss58_address,
+            nodecontrol::reward::get_local_miner_cc58_address,
             nodecontrol::bootnodes::get_bootnode_key,
             sc_consensus_grandpa::key::local::get_grandpa_key,
             crate::bootnodes::set_bootnode_key,

@@ -1,7 +1,7 @@
 //! 管理矿工奖励账户及所属PoW密钥文件。
 
 use nodedesktop::address::decode_hex_32_with_optional_0x;
-use nodedesktop::constants::EXPECTED_SS58_PREFIX;
+use nodedesktop::constants::EXPECTED_CC58_PREFIX;
 use nodedesktop::constants::RPC_RESPONSE_LIMIT_LARGE;
 use nodedesktop::validation::normalize_account_id;
 use serde::Deserialize;
@@ -18,7 +18,7 @@ const REWARD_BIND_TIMEOUT_SECS: u64 = 45;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-/// 前端展示的奖励账户配置；账户 ID 是唯一标识，SS58 仅供输入与展示。
+/// 前端展示的奖励账户配置；账户 ID 是唯一标识，CC58 仅供输入与展示。
 pub struct RewardAccount {
     pub account_id: Option<String>,
 }
@@ -118,8 +118,8 @@ fn ensure_expected_reward_account_rpc_node() -> Result<(), String> {
         nodedesktop::rpc::RPC_REQUEST_TIMEOUT,
         RPC_RESPONSE_LIMIT_LARGE,
     )?;
-    let ss58 = properties
-        .get("ss58Format")
+    let cc58 = properties
+        .get("cc58Format")
         .and_then(|v| {
             if let Some(raw) = v.as_u64() {
                 Some(raw)
@@ -127,9 +127,9 @@ fn ensure_expected_reward_account_rpc_node() -> Result<(), String> {
                 v.as_str().and_then(|s| s.parse::<u64>().ok())
             }
         })
-        .ok_or_else(|| "RPC 节点缺少 ss58Format".to_string())?;
-    if ss58 != EXPECTED_SS58_PREFIX {
-        return Err(format!("RPC 链前缀不匹配：expected=2027, got={ss58}"));
+        .ok_or_else(|| "RPC 节点缺少 cc58Format".to_string())?;
+    if cc58 != EXPECTED_CC58_PREFIX {
+        return Err(format!("RPC 链前缀不匹配：expected=2027, got={cc58}"));
     }
 
     let name = nodedesktop::rpc::rpc_post(
@@ -243,27 +243,27 @@ pub fn get_reward_account(app: AppHandle) -> Result<RewardAccount, String> {
     Ok(RewardAccount { account_id })
 }
 
-/// 返回本机矿工账户的 SS58 地址（前缀 2027）。
+/// 返回本机矿工账户的 CC58 地址（前缀 2027）。
 /// keystore 中没有 powr 公钥时返回 Ok(None)，由前端显示"未生成"。
 #[tauri::command]
-pub fn get_local_miner_ss58_address(app: AppHandle) -> Result<Option<String>, String> {
+pub fn get_local_miner_cc58_address(app: AppHandle) -> Result<Option<String>, String> {
     let Some(account_id) = local_powr_miner_account_id(&app)? else {
         return Ok(None);
     };
-    Ok(Some(account_id_to_ss58_address(&account_id)?))
+    Ok(Some(account_id_to_cc58_address(&account_id)?))
 }
 
-fn account_id_to_ss58_address(account_id: &str) -> Result<String, String> {
+fn account_id_to_cc58_address(account_id: &str) -> Result<String, String> {
     let account_id = normalize_account_id(account_id)?;
     let raw = account_id.trim_start_matches("0x");
     let account_id = hex::decode(raw).map_err(|e| format!("矿工账户 ID 解码失败: {e}"))?;
-    nodeclient::signing::account_id_to_ss58(&account_id)
+    nodeclient::signing::account_id_to_cc58(&account_id)
 }
 
 #[tauri::command]
 pub async fn set_reward_account(
     app: AppHandle,
-    ss58_address: String,
+    cc58_address: String,
     unlock_password: String,
 ) -> Result<RewardAccount, String> {
     if let Err(e) = nodedesktop::security::append_audit_log(&app, "set_reward_account", "attempt") {
@@ -273,7 +273,7 @@ pub async fn set_reward_account(
     crate::password::verify_device_login_password(&app, unlock)?;
     // 公民链及以太坊地址进入授权和存储前统一转换为链上账户 ID。
     let target_account_id = tauri::async_runtime::spawn_blocking(move || {
-        nodeclient::signing::resolve_recipient_account_id(&ss58_address)
+        nodeclient::signing::resolve_recipient_account_id(&cc58_address)
     })
     .await
     .map_err(|_| "矿工收款账户地址解析任务失败".to_string())??;

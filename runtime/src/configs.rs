@@ -97,8 +97,8 @@ parameter_types! {
             |max_length| *max_length = NORMAL_DISPATCH_RATIO * *max_length,
         )
         .build();
-    /// 公民币主链地址编号（SS58 前缀）：统一来源于 primitives 常量。
-    pub const SS58Prefix: u16 = primitives::core_const::SS58_FORMAT;
+    /// 公民币主链地址编号（CC58 前缀）：统一来源于 primitives 常量。
+    pub const CC58Prefix: u16 = primitives::core_const::CC58_FORMAT;
 }
 
 /// 现有链上的固定委员岗位权限由 Runtime 升级补齐。
@@ -602,8 +602,8 @@ impl frame_system::Config for Runtime {
     type Version = Version;
     /// The data to be stored in an account.
     type AccountData = pallet_balances::AccountData<Balance>;
-    /// 地址显示编号（SS58 前缀），统一来自 primitives 制度常量。
-    type SS58Prefix = SS58Prefix;
+    /// 地址显示编号（CC58 前缀），统一来自 primitives 制度常量。
+    type CC58Prefix = CC58Prefix;
     /// 全局调用过滤器，禁止 stake_account 参与 force_* 余额调用，并封禁强制总发行量调整入口。
     type BaseCallFilter = RuntimeCallFilter;
     // Receive aliases persist even when the System balance account is reaped.

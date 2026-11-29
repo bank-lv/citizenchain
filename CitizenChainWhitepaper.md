@@ -413,7 +413,7 @@ crcfrcn/
 
 ## 4.5.以太坊兼容<br><span class="whitepaper-heading-en">4.5. Ethereum Compatibility</span>
 
-* 公民链支持公民链 SS58 地址和以太坊 `0x` 地址。支持以太坊地址的转账入口按链上账户映射解析收款账户，签名与提交使用一致的解析结果。<br><span class="whitepaper-en">CitizenChain supports native SS58 addresses and Ethereum `0x` addresses. Compatible transfer interfaces resolve recipients through the on-chain account mapping and use the same resolved account for signing and submission.</span>
+* 公民链支持公民链 CC58 地址和以太坊 `0x` 地址。支持以太坊地址的转账入口按链上账户映射解析收款账户，签名与提交使用一致的解析结果。<br><span class="whitepaper-en">CitizenChain supports native CC58 addresses and Ethereum `0x` addresses. Compatible transfer interfaces resolve recipients through the on-chain account mapping and use the same resolved account for signing and submission.</span>
 * 节点程序提供以太坊兼容 JSON-RPC，支持兼容钱包及开发工具连接公民链，查询余额、广播已签名交易、读取交易回执和合约日志。<br><span class="whitepaper-en">The Node provides Ethereum-compatible JSON-RPC for compatible wallets and development tools to connect to CitizenChain, query balances, broadcast signed transactions, and read transaction receipts and contract logs.</span>
 * 公民协议通过 `pallet_revive` 接入 EVM 合约字节码执行，提供以太坊格式交易、合约部署和合约调用能力；具体应用按已支持的接口和执行规则接入。<br><span class="whitepaper-en">The Runtime integrates EVM bytecode execution through `pallet_revive`, supporting Ethereum-format transactions, contract deployment, and contract calls. Applications integrate according to the supported interfaces and execution rules.</span>
 * 公民链的以太坊兼容链号为 **2027**，原生货币为 **GMB**。兼容接口以18位精度表达金额，原生账本仍以分为最小单位、采用2位小数；交易费用使用GMB支付，并遵守公民链费用规则。<br><span class="whitepaper-en">CitizenChain’s Ethereum-compatible chain ID is **2027**, and its native currency is **GMB**. Compatible interfaces represent amounts with 18 decimal places, while the native ledger retains fen as its smallest unit with two decimal places. Transaction fees are paid in GMB under CitizenChain’s fee rules.</span>
@@ -431,7 +431,7 @@ crcfrcn/
 
 ## 5.2.协议基础库<br><span class="whitepaper-heading-en">5.2. primitives</span>
 
-* primitives 是全链共用的协议基础库，集中定义币种精度、SS58格式、以太坊兼容链号、创世与发行常量、投票阈值、费用规则，以及CID、账户派生、机构资金操作限制和签名域等公共原语。各模块引用同一真源，避免另立相互冲突的常量或规则。<br><span class="whitepaper-en">primitives is the shared protocol foundation library. It centralizes token precision, the SS58 format, Ethereum-compatible chain ID, genesis and issuance constants, voting thresholds, fee rules, and common primitives for CIDs, account derivation, institutional spending restrictions, and signing domains. Modules use this common source of truth rather than defining conflicting constants or rules.</span>
+* primitives 是全链共用的协议基础库，集中定义币种精度、CC58格式、以太坊兼容链号、创世与发行常量、投票阈值、费用规则，以及CID、账户派生、机构资金操作限制和签名域等公共原语。各模块引用同一真源，避免另立相互冲突的常量或规则。<br><span class="whitepaper-en">primitives is the shared protocol foundation library. It centralizes token precision, the CC58 format, Ethereum-compatible chain ID, genesis and issuance constants, voting thresholds, fee rules, and common primitives for CIDs, account derivation, institutional spending restrictions, and signing domains. Modules use this common source of truth rather than defining conflicting constants or rules.</span>
 * primitives 为公民协议各模块及节点守卫提供共用类型、约束和接口。它不是独立业务pallet，不提供交易入口或业务存储；具体状态写入、投票和资金执行由对应业务模块负责。<br><span class="whitepaper-en">primitives provides shared types, constraints, and interfaces for Runtime modules and Node Guard. It is not an independent business pallet and provides no transaction entry points or business storage. The corresponding business modules perform state writes, voting, and fund execution.</span>
 
 ****

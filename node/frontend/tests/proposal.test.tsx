@@ -4,7 +4,7 @@ import {beforeEach, expect, it, vi} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import { fireEvent, render, screen, within, waitFor, act } from '@testing-library/react';
-import { accountIdToSs58 } from '../client/ss58';
+import { accountIdToCc58 } from '../client/cc58';
 import {proposalApi} from '../proposal/api';
 import { VoteSigningFlow } from '../proposal/VoteSigningFlow';
 import { ProposalDetailPage } from '../proposal/ProposalDetailPage';
@@ -64,7 +64,7 @@ it.each([0, 1])('提案类型 %i 只允许链上确认未投票的人员岗位�
   expect(mocks.invoke.mock.calls.some(([command]) => command === 'get_institution_detail' || command === 'get_role_access')).toBe(false);
 
   const card = (accountId: string) =>
-    within(screen.getByText(accountIdToSs58(accountId)).closest<HTMLElement>('.institution-assignment-card')!);
+    within(screen.getByText(accountIdToCc58(accountId)).closest<HTMLElement>('.institution-assignment-card')!);
   expect(card(approved).getByText('赞成').classList.contains('vote-yes-tag')).toBe(true);
   expect(card(rejected).getByText('反对').classList.contains('vote-no-tag')).toBe(true);
   expect(card(failed).getByText(/投票状态未知/)).toBeTruthy();
@@ -187,8 +187,8 @@ it('同人跨岗位保留两张冻结票，前端外传钱包不能改写冻结�
   render(<ProposalDetailPage proposalId="7" cidNumber={cid} roleSigners={[{personCid:'new-person',bindingRevision:'1',roleCode:'ROLE_1',permissions:[],accountId:'0x'+'33'.repeat(32),roleName:'新任'}]} onBack={()=>{}} />);
   await screen.findByRole('heading',{name:'管理员投票状态（1 人）'});
   expect(document.querySelectorAll('.proposal-detail-vote-grid > .institution-assignment-card')).toHaveLength(2);
-  expect(screen.getAllByText(accountIdToSs58(oldWallet))).toHaveLength(2);
-  expect(screen.queryByText(accountIdToSs58('0x'+'33'.repeat(32)))).toBeNull();
+  expect(screen.getAllByText(accountIdToCc58(oldWallet))).toHaveLength(2);
+  expect(screen.queryByText(accountIdToCc58('0x'+'33'.repeat(32)))).toBeNull();
   expect(screen.queryByText('新任')).toBeNull();
   expect(screen.queryByRole('button',{name:'投票'})).toBeNull();
 });
@@ -228,7 +228,7 @@ it('投票详情恢复原卡片资料、方形序号和右侧操作，现任目�
  expect(card.querySelector('.institution-assignment-account')?.textContent).toContain('来源:创世任期:无固定任期账户余额:123.45 元');
  expect(Array.from(card.querySelectorAll('.institution-assignment-account > .institution-assignment-field .institution-assignment-label')).map(node=>node.textContent)).toEqual(['账户余额:','身份CID号:','绑定账户:']);
  expect(card.textContent).toContain('身份CID号:person-1');
- expect(card.textContent).toContain(accountIdToSs58(oldWallet));expect(card.textContent).not.toContain('依据');expect(card.textContent).not.toContain('deadbeef');
+ expect(card.textContent).toContain(accountIdToCc58(oldWallet));expect(card.textContent).not.toContain('依据');expect(card.textContent).not.toContain('deadbeef');
  expect(screen.queryByText('额外现任')).toBeNull();expect(screen.queryByText(/姓名及岗位名称：历史资料未记录/)).toBeNull();
  expect(mocks.invoke).toHaveBeenCalledWith('get_account_balances',{accountIds:[oldWallet]});view.unmount();
 });
@@ -300,6 +300,6 @@ it('原票据没有个人CID时身份CID号显示未知，不用账户或现任C
  await screen.findByText('0.00 元');
  const fields=Array.from(page.container.querySelectorAll('.institution-assignment-account > .institution-assignment-field'));
  expect(fields.map(node=>node.querySelector('.institution-assignment-label')?.textContent)).toEqual(['账户余额:','身份CID号:','绑定账户:']);
- expect(fields[1].textContent).toBe('身份CID号:—');expect(fields[2].textContent).toContain(accountIdToSs58(oldWallet));
+ expect(fields[1].textContent).toBe('身份CID号:—');expect(fields[2].textContent).toContain(accountIdToCc58(oldWallet));
  expect(screen.queryByRole('button',{name:'投票'})).toBeNull();page.unmount();
 });

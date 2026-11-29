@@ -310,7 +310,7 @@ pub mod pallet {
         /// 发起"创建个人多签账户"提案(无需 CID 注册)。
         ///
         /// 地址由 `creator_account_id + account_name` 派生，统一调用
-        /// `primitives::account_derive::AccountKind::Personal { creator_account_id, account_name }.derive(ss58)`。
+        /// `primitives::account_derive::AccountKind::Personal { creator_account_id, account_name }.derive(cc58)`。
         ///
         /// 投票通过后由 `InternalVoteExecutor` 自动执行入金 + 激活。
         #[pallet::call_index(0)]
@@ -434,7 +434,7 @@ pub mod pallet {
                 creator_account_id: &creator_32,
                 account_name,
             }
-            .derive(<T as frame_system::Config>::SS58Prefix::get());
+            .derive(<T as frame_system::Config>::CC58Prefix::get());
             T::AccountId::decode(&mut &digest[..])
                 .map_err(|_| Error::<T>::DerivedAccountDecodeFailed.into())
         }

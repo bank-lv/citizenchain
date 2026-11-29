@@ -3,7 +3,7 @@
 use crate::identity::current_status;
 use codec::{Decode, Encode};
 use entitybase::RegisteredInstitution;
-use nodedesktop::constants::EXPECTED_SS58_PREFIX;
+use nodedesktop::constants::EXPECTED_CC58_PREFIX;
 use nodedesktop::constants::RPC_RESPONSE_LIMIT_LARGE;
 use primitives::cid::china::china_ch::CHINA_CH;
 use serde::Serialize;
@@ -43,8 +43,8 @@ pub(super) fn is_expected_rpc_node() -> bool {
     let Ok(properties) = rpc_post("system_properties", Value::Array(vec![])) else {
         return false;
     };
-    let ss58 = properties
-        .get("ss58Format")
+    let cc58 = properties
+        .get("cc58Format")
         .and_then(|v| {
             if let Some(raw) = v.as_u64() {
                 Some(raw)
@@ -53,7 +53,7 @@ pub(super) fn is_expected_rpc_node() -> bool {
             }
         })
         .unwrap_or(0);
-    if ss58 != EXPECTED_SS58_PREFIX {
+    if cc58 != EXPECTED_CC58_PREFIX {
         return false;
     }
 

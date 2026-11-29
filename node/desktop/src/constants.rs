@@ -1,8 +1,8 @@
 //! 导出桌面节点使用的全链共享常量。
 
-pub const SS58_PREFIX: u16 = 2027;
+pub const CC58_PREFIX: u16 = 2027;
 
-pub const EXPECTED_SS58_PREFIX: u64 = 2027;
+pub const EXPECTED_CC58_PREFIX: u64 = 2027;
 
 /// 治理签名/机构查询等小响应上限（1 MB）。
 pub const RPC_RESPONSE_LIMIT_SMALL: u64 = 1024 * 1024;

@@ -58,7 +58,7 @@
     "./http": "./workspace/http.ts",
     "./controls/notice": "./controls/notice.ts",
     "./qr/parseSignedPayload": "./qr/parseSignedPayload.ts",
-    "./codes/ss58": "./codes/ss58.ts",
+    "./codes/cc58": "./codes/cc58.ts",
     "./authentication/useAuth": "./authentication/useAuth.ts",
     "./authorization/useScope": "./authorization/useScope.ts",
     "./institutions/InfoPanel": "./institutions/InfoPanel.tsx",

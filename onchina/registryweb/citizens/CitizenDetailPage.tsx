@@ -1,7 +1,7 @@
 // 展示公民档案及身份办理状态，组织详情操作和签名交互。
 
 import { IdentityCidText, formatIdentityCidText } from '@gmb/onchina-platform/codes/identityCid';
-import { encodeSs58 } from '@gmb/onchina-platform/codes/ss58';
+import { encodeCc58 } from '@gmb/onchina-platform/codes/cc58';
 // 公民详情页承接单个公民档案展示与链上身份推送。
 // 身份授权直接使用最新finalized绑定钱包；本页不再重复录入或扫描账户。
 
@@ -505,7 +505,7 @@ function CitizenDetailContent({
           <Descriptions className="citizen-details" column={1} size="small" bordered style={{ minWidth: 0 }} styles={{ label: { ...detailCell, width: 120, minWidth: 120, maxWidth: 120 }, content: { ...detailCell, overflow: 'hidden' } }}>
             <Descriptions.Item label="绑定钱包账户">
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', height: 20 }}>
-                <div style={{ flex: 1, minWidth: 0 }}><DetailValue value={current.accountId ? encodeSs58(current.accountId) : '-'} /></div>
+                <div style={{ flex: 1, minWidth: 0 }}><DetailValue value={current.accountId ? encodeCc58(current.accountId) : '-'} /></div>
                 {canWrite && <Button type="link" style={textAction} aria-busy={rebinding}
                   disabled={rebinding || !current.accountId || prepareLoading || completeLoading || chainSubmitting}
                   onClick={() => setRebindOpen(true)}>更换</Button>}
@@ -670,7 +670,7 @@ function CitizenDetailContent({
       >
         <Typography.Paragraph>确认更换该身份CID号的绑定钱包账户？</Typography.Paragraph>
         <Typography.Paragraph>身份CID号：<IdentityCidText value={current.cidNumber} /></Typography.Paragraph>
-        <Typography.Paragraph style={{ overflowWrap: 'anywhere' }}>当前绑定钱包：{current.accountId ? encodeSs58(current.accountId) : '-'}</Typography.Paragraph>
+        <Typography.Paragraph style={{ overflowWrap: 'anywhere' }}>当前绑定钱包：{current.accountId ? encodeCc58(current.accountId) : '-'}</Typography.Paragraph>
         <Typography.Paragraph>确认后由新钱包签名，并由当前管理员验证密钥、冷签提交。</Typography.Paragraph>
       </Modal>
 

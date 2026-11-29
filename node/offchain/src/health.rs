@@ -11,7 +11,7 @@ const DNS_RESOLVE_TIMEOUT: Duration = Duration::from_secs(3);
 
 const REMOTE_RPC_TIMEOUT: Duration = Duration::from_secs(5);
 
-const EXPECTED_SS58_PREFIX: u64 = primitives::core_const::SS58_FORMAT as u64;
+const EXPECTED_CC58_PREFIX: u64 = primitives::core_const::CC58_FORMAT as u64;
 
 /// 对 `domain:port` 做 4 重连通性自测,返回前端友好的逐项报告。
 pub(crate) fn run_endpoint_connectivity_test(
@@ -36,7 +36,7 @@ pub(crate) fn run_endpoint_connectivity_test(
     }
 
     // 远端 HTTP RPC URL(节点桌面端这里探测的是 wss/RPC 是否上线;HTTP 9944 与 wss 共用 substrate
-    // jsonrpsee server,达到任一即代表节点 Listen 正常。SS58 prefix 校验也借这条链路完成)。
+    // jsonrpsee server,达到任一即代表节点 Listen 正常。CC58 prefix 校验也借这条链路完成)。
     let url = format!("https://{domain}:{port}/");
 
     let props = match nodedesktop::rpc::rpc_post_url(
@@ -66,14 +66,14 @@ pub(crate) fn run_endpoint_connectivity_test(
 
     let chain_ok = match props.as_ref() {
         Some(v) => {
-            let ss58 = v
-                .get("ss58Format")
+            let cc58 = v
+                .get("cc58Format")
                 .and_then(|v| {
                     v.as_u64()
                         .or_else(|| v.as_str().and_then(|s| s.parse::<u64>().ok()))
                 })
                 .unwrap_or(0);
-            if ss58 == EXPECTED_SS58_PREFIX {
+            if cc58 == EXPECTED_CC58_PREFIX {
                 checks.push(ConnectivityCheck {
                     label: "链 ID 匹配",
                     ok: true,
@@ -85,7 +85,7 @@ pub(crate) fn run_endpoint_connectivity_test(
                     label: "链 ID 匹配",
                     ok: false,
                     detail: Some(format!(
-                        "ss58Format={ss58},不是 GMB 主链 prefix={EXPECTED_SS58_PREFIX}"
+                        "cc58Format={cc58},不是 GMB 主链 prefix={EXPECTED_CC58_PREFIX}"
                     )),
                 });
                 false

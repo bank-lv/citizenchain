@@ -3,7 +3,7 @@
 import { signatureSecondsRemaining } from '../client/citizenQr';
 
 import { sanitizeError } from "../client/tauri";
-import { accountIdToSs58 } from "../client/ss58";
+import { accountIdToCc58 } from "../client/cc58";
 import { CitizenSignaturePanel } from "../desktop/signing";
 import { TransferProposalDialog, type TransferProposalStep } from "./TransferProposalDialog";
 import { multisigTransferApi as api } from "./api";
@@ -122,12 +122,12 @@ export function SweepProposalPage({
             >
               {roleSigners.length === 0 && <option value="">无已授权岗位</option>}
               {roleSigners.length === 1 ? (
-                <option value={roleSigners[0].personCid+':'+roleSigners[0].roleCode}>{roleSigners[0].roleName} · {accountIdToSs58(roleSigners[0].accountId)}</option>
+                <option value={roleSigners[0].personCid+':'+roleSigners[0].roleCode}>{roleSigners[0].roleName} · {accountIdToCc58(roleSigners[0].accountId)}</option>
               ) : (
                 <>
                   <option value="">请选择…</option>
                   {roleSigners.map((w) => (
-                    <option key={w.personCid+':'+w.roleCode} value={w.personCid+':'+w.roleCode}>{w.roleName} · {accountIdToSs58(w.accountId)}</option>
+                    <option key={w.personCid+':'+w.roleCode} value={w.personCid+':'+w.roleCode}>{w.roleName} · {accountIdToCc58(w.accountId)}</option>
                   ))}
                 </>
               )}
@@ -135,11 +135,11 @@ export function SweepProposalPage({
           </div>
           <div className="wallet-form-field">
             <label htmlFor="sweep-source">转出地址（费用账户）</label>
-            <input id="sweep-source" type="text" value={accountIdToSs58(institutionAccountId)} readOnly />
+            <input id="sweep-source" type="text" value={accountIdToCc58(institutionAccountId)} readOnly />
           </div>
           <div className="wallet-form-field">
             <label htmlFor="sweep-destination">收款地址（本机构主账户）</label>
-            <input id="sweep-destination" type="text" value={accountIdToSs58(mainAccountId)} readOnly />
+            <input id="sweep-destination" type="text" value={accountIdToCc58(mainAccountId)} readOnly />
           </div>
           <div className="wallet-form-field">
             <label htmlFor="transfer-amount">划转金额（元）</label>

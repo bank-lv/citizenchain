@@ -783,7 +783,7 @@ pub mod pallet {
             let kind =
                 primitives::account_derive::institution_kind_by_name(cid_number, account_name)
                     .ok_or(Error::<T>::EmptyAccountName)?;
-            let digest = kind.derive(T::SS58Prefix::get());
+            let digest = kind.derive(T::CC58Prefix::get());
             let account_id = T::AccountId::decode(&mut &digest[..])
                 .map_err(|_| Error::<T>::DerivedAccountDecodeFailed)?;
             Ok((account_id, kind))

@@ -30,8 +30,8 @@ use sp_api::ProvideRuntimeApi;
 use sp_consensus::BlockOrigin;
 use sp_consensus::Error as ConsensusError;
 use sp_consensus_pow::POW_ENGINE_ID;
-use sp_core::crypto::Ss58AddressFormat;
-use sp_core::crypto::Ss58Codec;
+use sp_core::crypto::Cc58AddressFormat;
+use sp_core::crypto::Cc58Codec;
 use sp_core::sr25519;
 use sp_core::Pair as _;
 use sp_keyring::Sr25519Keyring;
@@ -788,8 +788,8 @@ fn test_chain_spec() -> node::chain::ChainSpec {
     let mut genesis_patch = genesis::config::genesis_config::<runtime::RuntimeGenesisConfig>();
     let alice = Sr25519Keyring::Alice
         .to_account_id()
-        .to_ss58check_with_version(Ss58AddressFormat::custom(
-            primitives::core_const::SS58_FORMAT,
+        .to_cc58check_with_version(Cc58AddressFormat::custom(
+            primitives::core_const::CC58_FORMAT,
         ));
     genesis_patch["balances"]["balances"]
         .as_array_mut()
@@ -798,8 +798,8 @@ fn test_chain_spec() -> node::chain::ChainSpec {
 
     let mut properties = Properties::new();
     properties.insert(
-        "ss58Format".into(),
-        serde_json::json!(primitives::core_const::SS58_FORMAT),
+        "cc58Format".into(),
+        serde_json::json!(primitives::core_const::CC58_FORMAT),
     );
     properties.insert("tokenDecimals".into(), serde_json::json!(2));
     properties.insert("tokenSymbol".into(), serde_json::json!("GMB"));

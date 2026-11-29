@@ -3,7 +3,7 @@
 import { signatureSecondsRemaining } from '../client/citizenQr';
 
 import { sanitizeError } from "../client/tauri";
-import { accountIdToSs58, ADDRESS_INPUT_PLACEHOLDER } from "../client/ss58";
+import { accountIdToCc58, ADDRESS_INPUT_PLACEHOLDER } from "../client/cc58";
 import { CitizenSignaturePanel } from "../desktop/signing";
 import { TransferProposalDialog, type TransferProposalStep } from "./TransferProposalDialog";
 import { AddressScanModal } from "../desktop/scanner";
@@ -133,9 +133,9 @@ export function SafetyFundProposalPage({ actorCidNumber, cidFullName, institutio
       onRetry={() => { setError(null); setStep('form'); }}
       scanner={showAddressScan && (
         <AddressScanModal
-          onResult={({ ss58Address }) => {
+          onResult={({ cc58Address }) => {
             // 账户码只声明账户，不带金额与备注；两者一律由本端手工填写。
-            setBeneficiary(ss58Address);
+            setBeneficiary(cc58Address);
             setShowAddressScan(false);
           }}
           onClose={() => setShowAddressScan(false)}
@@ -158,12 +158,12 @@ export function SafetyFundProposalPage({ actorCidNumber, cidFullName, institutio
             >
               {roleSigners.length === 0 && <option value="">无已授权岗位</option>}
               {roleSigners.length === 1 ? (
-                <option value={roleSigners[0].personCid+':'+roleSigners[0].roleCode}>{roleSigners[0].roleName} · {accountIdToSs58(roleSigners[0].accountId)}</option>
+                <option value={roleSigners[0].personCid+':'+roleSigners[0].roleCode}>{roleSigners[0].roleName} · {accountIdToCc58(roleSigners[0].accountId)}</option>
               ) : (
                 <>
                   <option value="">请选择…</option>
                   {roleSigners.map((w) => (
-                    <option key={w.personCid+':'+w.roleCode} value={w.personCid+':'+w.roleCode}>{w.roleName} · {accountIdToSs58(w.accountId)}</option>
+                    <option key={w.personCid+':'+w.roleCode} value={w.personCid+':'+w.roleCode}>{w.roleName} · {accountIdToCc58(w.accountId)}</option>
                   ))}
                 </>
               )}
@@ -173,7 +173,7 @@ export function SafetyFundProposalPage({ actorCidNumber, cidFullName, institutio
 
           <div className="wallet-form-field">
             <label htmlFor="transfer-source">转出地址（安全基金账户）</label>
-            <input id="transfer-source" type="text" value={accountIdToSs58(institutionAccountId)} readOnly />
+            <input id="transfer-source" type="text" value={accountIdToCc58(institutionAccountId)} readOnly />
           </div>
 
           <div className="wallet-form-field">

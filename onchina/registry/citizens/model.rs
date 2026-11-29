@@ -13,7 +13,7 @@ pub(crate) enum CitizenStatus {
 /// 公民电子护照记录。
 ///
 /// `account_id` 是链上推送阶段的可选绑定信息；本地新增儿童或未绑定链账户的公民
-/// 保持为空。数据库只保存规范化账户 ID，SS58 地址仅在返回展示数据时派生。
+/// 保持为空。数据库只保存规范化账户 ID，CC58 地址仅在返回展示数据时派生。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[serde(rename_all = "camelCase")]

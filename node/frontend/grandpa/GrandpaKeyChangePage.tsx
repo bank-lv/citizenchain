@@ -3,7 +3,7 @@
 import { signatureSecondsRemaining } from '../client/citizenQr';
 
 import { sanitizeError } from "../client/tauri";
-import { accountIdToSs58 } from "../client/ss58";
+import { accountIdToCc58 } from "../client/cc58";
 import { CitizenSignaturePanel } from "../desktop/signing";
 import { TransferProposalDialog, type TransferProposalStep } from "../multisig/TransferProposalDialog";
 import type { RoleSigner } from "../institution/council";
@@ -189,7 +189,7 @@ export function GrandpaKeyChangePage({
                   {roleSigners.length !== 1 && <option value="">请选择…</option>}
                   {roleSigners.map((admin) => (
                     <option key={admin.accountId} value={admin.accountId}>
-                      {accountIdToSs58(admin.accountId)}
+                      {accountIdToCc58(admin.accountId)}
                     </option>
                   ))}
                 </select>

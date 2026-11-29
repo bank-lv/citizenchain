@@ -30,12 +30,12 @@ pub fn get_wallets(app: tauri::AppHandle) -> Result<WalletStore, String> {
 pub async fn add_wallet(
     app: tauri::AppHandle,
     name: String,
-    ss58_address: String,
+    cc58_address: String,
 ) -> Result<Wallet, String> {
     let name = name.trim().to_string();
     crate::wallet::validate_new_wallet_name(&name)?;
     let account_id_bytes = tauri::async_runtime::spawn_blocking(move || {
-        nodeclient::signing::resolve_recipient_account_id(&ss58_address)
+        nodeclient::signing::resolve_recipient_account_id(&cc58_address)
     })
     .await
     .map_err(|_| "钱包地址解析任务失败".to_string())??;

@@ -19,11 +19,11 @@ use crate::submitter::TxPool;
 use codec::Decode;
 use codec::Encode;
 use primitives::account_derive::AccountKind;
-use primitives::core_const::SS58_FORMAT;
+use primitives::core_const::CC58_FORMAT;
 use sc_client_api::StorageProvider;
 use sc_service::TaskManager;
 use sp_blockchain::HeaderBackend;
-use sp_core::crypto::Ss58Codec;
+use sp_core::crypto::Cc58Codec;
 use sp_runtime::AccountId32;
 use sp_storage::StorageKey;
 use std::path::Path;
@@ -208,7 +208,7 @@ pub fn start_from_cli(
         AccountKind::InstitutionMain {
             cid_number: actor_cid_number.as_bytes(),
         }
-        .derive(SS58_FORMAT),
+        .derive(CC58_FORMAT),
     );
 
     let password = clearing_bank_password.unwrap_or("");
@@ -276,7 +276,7 @@ pub fn start_from_cli(
     log::info!(
         "[ClearingBank] 清算行组件已启动,actor_cid_number={},institution_account_id={}",
         actor_cid_number,
-        institution_account_id.to_ss58check()
+        institution_account_id.to_cc58check()
     );
     Some(components.rpc_impl.clone())
 }

@@ -14,7 +14,7 @@ import {
   PRIVATE_TYPE_LABEL,
 } from './labels';
 import { useInstitutionCodeLabels } from './institutionLabels';
-import { tryEncodeSs58 } from '../codes/ss58';
+import { tryEncodeCc58 } from '../codes/cc58';
 import { notice } from '../controls/notice';
 
 export type OwnInstitutionInfoProps = {
@@ -68,7 +68,7 @@ function primaryAccount(accounts: InstitutionAccount[]): InstitutionAccount | nu
 
 function accountText(accountId?: string | null): string {
   if (!accountId) return '-';
-  return tryEncodeSs58(accountId);
+  return tryEncodeCc58(accountId);
 }
 
 export function OwnInstitutionInfoPanel({ auth }: OwnInstitutionInfoProps) {

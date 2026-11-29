@@ -15,7 +15,7 @@ use crate::wallet::Wallet;
 use crate::wallet::WalletStore;
 
 fn transfer_call(dest:&[u8],amount:u128,remark:&str)->Result<Vec<u8>,String>{
-    let address=nodeclient::signing::account_id_to_ss58(dest)?;
+    let address=nodeclient::signing::account_id_to_cc58(dest)?;
     build_transfer_call(TransferMode::Transfer,&[TransferItem{to_address:address,amount_fen:amount.to_string(),remark:remark.into()}]).map(|call|call.encode())
 }
 #[test]
@@ -242,7 +242,7 @@ fn transfer_checks_spendable_amount_including_fee_instead_of_display_total() {
 
 #[test]
 fn batch_resources_are_checked_before_address_resolution_and_single_is_not_guessed() {
-    let item=TransferItem{to_address:nodeclient::signing::account_id_to_ss58(&[0xAA;32]).unwrap(),amount_fen:"100".into(),remark:String::new()};
+    let item=TransferItem{to_address:nodeclient::signing::account_id_to_cc58(&[0xAA;32]).unwrap(),amount_fen:"100".into(),remark:String::new()};
     let call=build_transfer_call(TransferMode::ForceBatch,&[item.clone()]).unwrap();
     assert_eq!(&call.encode()[..2],&[27,4]);
     assert!(build_transfer_call(TransferMode::Transfer,&[item.clone(),item.clone()]).is_err());

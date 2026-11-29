@@ -19,7 +19,7 @@ fn transfer_amounts_fees_and_cold_call_match_runtime() {
             calculate_transfer_fee(fen, "转账"),
             fee + primitives::fee_policy::FLAT_FEE
         );
-        let address=nodeclient::signing::account_id_to_ss58(&destination).unwrap();
+        let address=nodeclient::signing::account_id_to_cc58(&destination).unwrap();
         let bytes=build_transfer_call(crate::types::TransferMode::Transfer,&[crate::types::TransferItem{to_address:address,amount_fen:fen.to_string(),remark:"转账".into()}]).unwrap().encode();
         let call = runtime::RuntimeCall::Onchain(::onchain::pallet::Call::transfer_with_remark {
             beneficiary_account_id: destination.into(),
@@ -52,7 +52,7 @@ fn transfer_amounts_fees_and_cold_call_match_runtime() {
 fn official_batch_encoding_and_large_review_bind_every_item() {
     use codec::{Encode,Decode};
     use crate::types::{TransferMode,TransferItem};
-    let address=nodeclient::signing::account_id_to_ss58(&[0xAA;32]).unwrap();
+    let address=nodeclient::signing::account_id_to_cc58(&[0xAA;32]).unwrap();
     let items=vec![TransferItem{to_address:address,amount_fen:"10500".into(),remark:"转账".into()};8];
     for (mode,call_index) in [(TransferMode::Batch,0),(TransferMode::BatchAll,2),(TransferMode::ForceBatch,4)] {
         let call=build_transfer_call(mode,&items).unwrap(); let bytes=call.encode();

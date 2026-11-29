@@ -24,8 +24,8 @@ const RPC_REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 /// 提交后给本地交易池更新 next-index 的短暂观察延迟，与 PoW 出块时间无关。
 const POST_SUBMIT_AUDIT_DELAY: Duration = Duration::from_secs(10);
 
-/// SS58 前缀 2027。
-const SS58_PREFIX: u16 = 2027;
+/// CC58 前缀 2027。
+const CC58_PREFIX: u16 = 2027;
 
 /// 冷签交易统一使用 immortal era，前端保留的 sign_block_number 固定回传 0。
 pub const IMMORTAL_SIGN_BLOCK_NUMBER: u64 = 0;
@@ -216,27 +216,27 @@ pub fn encode_compact_u32_pub(value: u32) -> Vec<u8> {
     encode_compact_u32(value)
 }
 
-/// 从 SS58 展示地址解码 32 字节账户 ID。
-pub fn account_id_from_ss58_address(ss58_address: &str) -> Result<[u8; 32], String> {
-    let data = bs58::decode(ss58_address)
+/// 从 CC58 展示地址解码 32 字节账户 ID。
+pub fn account_id_from_cc58_address(cc58_address: &str) -> Result<[u8; 32], String> {
+    let data = bs58::decode(cc58_address)
         .into_vec()
-        .map_err(|_| "SS58 地址解码失败".to_string())?;
-    let (prefix, prefix_len) = nodedesktop::address::decode_ss58_prefix(&data)?;
-    if prefix != SS58_PREFIX {
-        return Err(format!("SS58 地址前缀无效，期望 2027，实际 {prefix}"));
+        .map_err(|_| "CC58 地址解码失败".to_string())?;
+    let (prefix, prefix_len) = nodedesktop::address::decode_cc58_prefix(&data)?;
+    if prefix != CC58_PREFIX {
+        return Err(format!("CC58 地址前缀无效，期望 2027，实际 {prefix}"));
     }
     if data.len() != prefix_len + 32 + 2 {
-        return Err("SS58 地址长度无效".to_string());
+        return Err("CC58 地址长度无效".to_string());
     }
     let (without_checksum, checksum) = data.split_at(data.len() - 2);
     let hash = blake2b_simd::Params::new()
         .hash_length(64)
         .to_state()
-        .update(b"SS58PRE")
+        .update(&[0x53, 0x53, 0x35, 0x38, 0x50, 0x52, 0x45])
         .update(without_checksum)
         .finalize();
     if checksum != &hash.as_bytes()[..2] {
-        return Err("SS58 地址校验和无效".to_string());
+        return Err("CC58 地址校验和无效".to_string());
     }
     let mut out = [0u8; 32];
     out.copy_from_slice(&data[prefix_len..prefix_len + 32]);
@@ -265,7 +265,7 @@ fn resolve_recipient_account_id_with_rpc(
 ) -> Result<[u8; 32], String> {
     let address = address.trim();
     let Some(ethereum) = address.strip_prefix("0x") else {
-        return account_id_from_ss58_address(address);
+        return account_id_from_cc58_address(address);
     };
     if ethereum.len() != 40 || !ethereum.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err("以太坊地址必须为 0x 加 40 位十六进制字符".into());
@@ -661,13 +661,13 @@ pub fn signer_account_id_from_public_key(signer_public_key: &str) -> Result<Stri
 
 pub fn fetch_nonce(account_id: &str) -> Result<u32, String> {
     let account_id = nodedesktop::validation::normalize_account_id(account_id)?;
-    let ss58 = account_id_to_ss58(
+    let cc58 = account_id_to_cc58(
         &hex::decode(account_id.trim_start_matches("0x"))
             .map_err(|e| format!("账户 ID 解码失败: {e}"))?,
     )?;
     let result = rpc_post(
         "system_accountNextIndex",
-        Value::Array(vec![Value::String(ss58)]),
+        Value::Array(vec![Value::String(cc58)]),
     )?;
     result
         .as_u64()
@@ -705,18 +705,18 @@ pub fn encode_compact_u32(value: u32) -> Vec<u8> {
     }
 }
 
-/// 将 32 字节账户 ID 编码为 SS58 展示地址（prefix=2027）。
-pub fn account_id_to_ss58(account_id: &[u8]) -> Result<String, String> {
+/// 将 32 字节账户 ID 编码为 CC58 展示地址（prefix=2027）。
+pub fn account_id_to_cc58(account_id: &[u8]) -> Result<String, String> {
     if account_id.len() != 32 {
         return Err("账户 ID 长度必须为 32 字节".to_string());
     }
-    // SS58 prefix 2027 的双字节编码：
+    // CC58 prefix 2027 的双字节编码：
     // byte0 = ((2027 & 0x00fc) >> 2) | 0x40 = ((2027 & 252) >> 2) | 64
     //        = (8 >> 2) | 64 = 2 | 64 = 66
     // Wait, 2027 in binary: 0b11111101011
-    // For two-byte SS58: first_byte = ((prefix & 0xFC) >> 2) | 0x40
+    // For two-byte CC58: first_byte = ((prefix & 0xFC) >> 2) | 0x40
     //                     second_byte = (prefix >> 8) | ((prefix & 0x03) << 6)
-    let prefix = SS58_PREFIX;
+    let prefix = CC58_PREFIX;
     let first = ((prefix & 0x00fc) >> 2) as u8 | 0x40;
     let second = ((prefix >> 8) as u8) | (((prefix & 0x03) << 6) as u8);
 
@@ -729,7 +729,7 @@ pub fn account_id_to_ss58(account_id: &[u8]) -> Result<String, String> {
     let hash = blake2b_simd::Params::new()
         .hash_length(64)
         .to_state()
-        .update(b"SS58PRE")
+        .update(&[0x53, 0x53, 0x35, 0x38, 0x50, 0x52, 0x45])
         .update(&payload)
         .finalize();
 

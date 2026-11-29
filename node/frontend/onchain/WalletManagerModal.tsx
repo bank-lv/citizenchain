@@ -1,6 +1,6 @@
 // 管理桌面钱包目录、名称、当前选择及确认删除交互。
 
-import { accountIdToSs58, ADDRESS_INPUT_PLACEHOLDER } from "../client/ss58";
+import { accountIdToCc58, ADDRESS_INPUT_PLACEHOLDER } from "../client/cc58";
 import { sanitizeError } from "../client/tauri";
 import { AddressScanModal } from "../desktop/scanner";
 import { transactionApi as api } from "./api";
@@ -166,7 +166,7 @@ export function WalletManagerModal({ wallets, activeAccountId, onClose, onUpdate
             </div>
             {showScan && (
               <AddressScanModal
-                onResult={(result) => { setAddress(result.ss58Address); setShowScan(false); }}
+                onResult={(result) => { setAddress(result.cc58Address); setShowScan(false); }}
                 onClose={() => setShowScan(false)}
               />
             )}
@@ -206,7 +206,7 @@ export function WalletManagerModal({ wallets, activeAccountId, onClose, onUpdate
                     />}
                     <button type="button" className="wallet-row-select" onClick={() => handleSelectWallet(w)}>
                       <span className="wallet-row-name">{w.name}</span>
-                      <span className="wallet-row-address">{accountIdToSs58(w.accountId)}</span>
+                      <span className="wallet-row-address">{accountIdToCc58(w.accountId)}</span>
                       <span className="wallet-row-balance" title={bal?.status === 'error' ? bal.message : undefined}>
                         {bal?.status === 'ready' ? `${fenToYuan(bal.balance)} 元`
                           : bal?.status === 'error' ? '查询失败' : '查询中...'}

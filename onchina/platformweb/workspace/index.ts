@@ -26,7 +26,7 @@ export * as platform_docs_DocsLibrary from "../documents/Library";
 export * as platform_helpers_http from "./http";
 export * as platform_helpers_notice from "../controls/notice";
 export * as platform_helpers_parseSignedPayload from "../qr/parseSignedPayload";
-export * as platform_helpers_ss58 from "../codes/ss58";
+export * as platform_helpers_cc58 from "../codes/cc58";
 export * as platform_hooks_useAuth from "../authentication/useAuth";
 export * as platform_hooks_useScope from "../authorization/useScope";
 export * as platform_institutions_OwnInstitutionInfoPanel from "../institutions/InfoPanel";

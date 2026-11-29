@@ -60,11 +60,11 @@ use primitives::{
         LEGAL_REPRESENTATIVE_CITIZEN_CID_NUMBER,
     },
     cid::code::{institution_code_from_cid_number, FRG},
-    core_const::SS58_FORMAT,
+    core_const::CC58_FORMAT,
     genesis::{GENESIS_ISSUANCE, HE_FUND_ISSUANCE},
 };
 use serde_json::{json, Value};
-use sp_core::crypto::{Ss58AddressFormat, Ss58Codec};
+use sp_core::crypto::{Cc58AddressFormat, Cc58Codec};
 use std::collections::BTreeSet;
 
 fn frozen_patch() -> Value {
@@ -75,11 +75,11 @@ fn frozen_patch() -> Value {
 fn foundation_genesis_wallet() -> AccountId {
     let patch = frozen_patch();
     let wallet = patch["citizenIdentity"]["initialCidBindings"][0][1].as_str().unwrap();
-    AccountId::from_ss58check(wallet).unwrap()
+    AccountId::from_cc58check(wallet).unwrap()
 }
 
-fn account_to_genesis_ss58(account: &AccountId) -> String {
-    account.to_ss58check_with_version(Ss58AddressFormat::custom(SS58_FORMAT))
+fn account_to_genesis_cc58(account: &AccountId) -> String {
+    account.to_cc58check_with_version(Cc58AddressFormat::custom(CC58_FORMAT))
 }
 
 fn json_amount_to_u128(v: &Value) -> Option<u128> {
@@ -106,12 +106,12 @@ fn genesis_contains_nrc_and_all_provincialbank_balances() {
 
     // 每家省储行的创立发行必须逐户精确进入无私钥 stake_account，不能改发主账户或汇总账户。
     for bank in CHINA_CH {
-        let stake_ss58 = account_to_genesis_ss58(&AccountId::new(bank.stake_account));
+        let stake_cc58 = account_to_genesis_cc58(&AccountId::new(bank.stake_account));
         let amount = balances
             .iter()
             .find_map(|entry| {
                 let fields = entry.as_array()?;
-                (fields.first()?.as_str()? == stake_ss58)
+                (fields.first()?.as_str()? == stake_cc58)
                     .then(|| fields.get(1).and_then(json_amount_to_u128))
                     .flatten()
             })
@@ -131,14 +131,14 @@ fn genesis_issuance_splits_nrc_main_and_six_allocations() {
         .first()
         .and_then(|n| AccountId::decode(&mut &n.main_account[..]).ok())
         .expect("NRC main_account must decode to AccountId");
-    let nrc_ss58 = account_to_genesis_ss58(&nrc_account);
+    let nrc_cc58 = account_to_genesis_cc58(&nrc_account);
 
     let nrc_amount = balances
         .iter()
         .find_map(|entry| {
             let arr = entry.as_array()?;
             let account = arr.first()?.as_str()?;
-            if account == nrc_ss58 {
+            if account == nrc_cc58 {
                 arr.get(1).and_then(json_amount_to_u128)
             } else {
                 None
@@ -181,25 +181,25 @@ fn genesis_six_allocations_have_exact_amounts() {
     use primitives::cid::china::china_zf::CHINA_ZF;
     use primitives::cid::china::citizenchain::CITIZENCHAIN_FOUNDATION;
     use primitives::cid::code::{institution_code_from_cid_number, FRG, FSC};
-    use primitives::core_const::SS58_FORMAT;
+    use primitives::core_const::CC58_FORMAT;
 
     let patch = ::genesis::config::genesis_config::<RuntimeGenesisConfig>();
     let balances = patch["balances"]["balances"]
         .as_array()
         .expect("balances.balances should be an array");
 
-    // 按 SS58 地址在创世 balances 中查该账户金额;不存在即断言失败。
+    // 按 CC58 地址在创世 balances 中查该账户金额;不存在即断言失败。
     let amount_of = |account: &AccountId| -> u128 {
-        let ss58 = account_to_genesis_ss58(account);
+        let cc58 = account_to_genesis_cc58(account);
         balances
             .iter()
             .find_map(|entry| {
                 let arr = entry.as_array()?;
-                (arr.first()?.as_str()? == ss58)
+                (arr.first()?.as_str()? == cc58)
                     .then(|| arr.get(1).and_then(json_amount_to_u128))
                     .flatten()
             })
-            .unwrap_or_else(|| panic!("创世 balances 缺少账户 {ss58}"))
+            .unwrap_or_else(|| panic!("创世 balances 缺少账户 {cc58}"))
     };
 
     // 联邦公民安全基金:派生地址必须与 genesis::config / seeder 完全一致。
@@ -212,7 +212,7 @@ fn genesis_six_allocations_have_exact_amounts() {
         AccountKind::InstitutionFederalCitizenSecurityFund {
             cid_number: fsc_cid.as_bytes(),
         }
-        .derive(SS58_FORMAT),
+        .derive(CC58_FORMAT),
     );
     let frg_main = CHINA_ZF
         .iter()
@@ -398,7 +398,7 @@ fn genesis_contains_frozen_citizen_identity_binding() {
     );
     assert_eq!(
         binding[1],
-        json!(account_to_genesis_ss58(&foundation_genesis_wallet()))
+        json!(account_to_genesis_cc58(&foundation_genesis_wallet()))
     );
     let frg_cid_number = CHINA_ZF
         .iter()

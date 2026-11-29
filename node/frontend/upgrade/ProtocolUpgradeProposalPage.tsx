@@ -3,7 +3,7 @@
 import { signatureSecondsRemaining } from '../client/citizenQr';
 
 import { sanitizeError } from "../client/tauri";
-import { accountIdToSs58 } from "../client/ss58";
+import { accountIdToCc58 } from "../client/cc58";
 import { CitizenSignaturePanel } from "../desktop/signing";
 import { TransferProposalDialog, type TransferProposalStep } from "../multisig/TransferProposalDialog";
 import { runtimeUpgradeApi as api } from "./api";
@@ -260,12 +260,12 @@ export function ProtocolUpgradeProposalPage({ actorCidNumber, institutionName, r
                 disabled={roleSigners.length <= 1 || building}
               >
                 {roleSigners.length === 1 ? (
-                  <option value={roleSigners[0].accountId}>{accountIdToSs58(roleSigners[0].accountId)}</option>
+                  <option value={roleSigners[0].accountId}>{accountIdToCc58(roleSigners[0].accountId)}</option>
                 ) : (
                   <>
                     <option value="">请选择…</option>
                     {roleSigners.map((w) => (
-                      <option key={w.accountId} value={w.accountId}>{accountIdToSs58(w.accountId)}</option>
+                      <option key={w.accountId} value={w.accountId}>{accountIdToCc58(w.accountId)}</option>
                     ))}
                   </>
                 )}

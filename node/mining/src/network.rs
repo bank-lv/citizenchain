@@ -55,8 +55,8 @@ fn rpc_post(method: &str, params: Value) -> Result<Value, String> {
 // 否则宁可降级返回告警，也不要继续产出可能误导的网络数据。
 fn ensure_expected_rpc_node() -> Result<(), String> {
     let properties = rpc_post("system_properties", Value::Array(vec![]))?;
-    let ss58 = properties
-        .get("ss58Format")
+    let cc58 = properties
+        .get("cc58Format")
         .and_then(|v| {
             if let Some(raw) = v.as_u64() {
                 Some(raw)
@@ -64,9 +64,9 @@ fn ensure_expected_rpc_node() -> Result<(), String> {
                 v.as_str().and_then(|s| s.parse::<u64>().ok())
             }
         })
-        .ok_or_else(|| "RPC 节点缺少 ss58Format".to_string())?;
-    if ss58 != nodedesktop::constants::EXPECTED_SS58_PREFIX {
-        return Err(format!("RPC 链前缀不匹配：expected=2027, got={ss58}"));
+        .ok_or_else(|| "RPC 节点缺少 cc58Format".to_string())?;
+    if cc58 != nodedesktop::constants::EXPECTED_CC58_PREFIX {
+        return Err(format!("RPC 链前缀不匹配：expected=2027, got={cc58}"));
     }
 
     let name = rpc_post("system_name", Value::Array(vec![]))

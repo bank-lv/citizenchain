@@ -1,5 +1,5 @@
 //! 账户地址派生唯一真源。
-//! preimage = `GMB || op_tag || ss58_le || payload`,结果为 32 字节 AccountId。
+//! preimage = `GMB || op_tag || cc58_le || payload`,结果为 32 字节 AccountId。
 
 use crate::core_const::GMB; // 域共享(签名也用)
 use sp_crypto_hashing::blake2_256;
@@ -189,13 +189,13 @@ impl<'a> AccountKind<'a> {
     }
 
     /// 账户地址唯一派生入口。
-    pub fn derive(&self, ss58: u16) -> [u8; 32] {
-        let ss58_le = ss58.to_le_bytes();
+    pub fn derive(&self, cc58: u16) -> [u8; 32] {
+        let cc58_le = cc58.to_le_bytes();
         let payload = self.payload();
-        let mut preimage = Vec::with_capacity(GMB.len() + 1 + ss58_le.len() + payload.len());
+        let mut preimage = Vec::with_capacity(GMB.len() + 1 + cc58_le.len() + payload.len());
         preimage.extend_from_slice(GMB);
         preimage.push(self.op_tag());
-        preimage.extend_from_slice(&ss58_le);
+        preimage.extend_from_slice(&cc58_le);
         preimage.extend_from_slice(&payload);
         blake2_256(&preimage)
     }

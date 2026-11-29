@@ -9,7 +9,7 @@ use nodedesktop::constants::RPC_RESPONSE_LIMIT_SMALL;
 use primitives::account_derive::institution_kind_by_name;
 use primitives::account_derive::AccountKind;
 use primitives::account_derive::InstitutionProtocolAccountKind;
-use primitives::core_const::SS58_FORMAT;
+use primitives::core_const::CC58_FORMAT;
 use serde_json::Value;
 use sp_core::ConstU32;
 use sp_runtime::AccountId32;
@@ -53,7 +53,7 @@ fn derive_main_account(cid_number: &str) -> AccountId32 {
         AccountKind::InstitutionMain {
             cid_number: cid_number.as_bytes(),
         }
-        .derive(SS58_FORMAT),
+        .derive(CC58_FORMAT),
     )
 }
 
@@ -63,7 +63,7 @@ fn derive_fee_account(cid_number: &str) -> AccountId32 {
         AccountKind::InstitutionFee {
             cid_number: cid_number.as_bytes(),
         }
-        .derive(SS58_FORMAT),
+        .derive(CC58_FORMAT),
     )
 }
 

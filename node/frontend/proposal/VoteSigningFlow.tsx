@@ -5,7 +5,7 @@ import { signatureSecondsRemaining } from '../client/citizenQr';
 import type { FrozenVoteBinding } from "./types";
 import { parseQrEnvelope, type SignResponseBody } from "../client/citizenQr";
 import { proposalApi } from './api';
-import { accountIdToSs58 } from "../client/ss58";
+import { accountIdToCc58 } from "../client/cc58";
 import { sanitizeError } from "../client/tauri";
 import { CitizenSignaturePanel } from "../desktop/signing";
 import type { RoleSigner } from "../institution/council";
@@ -130,7 +130,7 @@ export function VoteSigningFlow({ proposalId, proposalKind, roleSigners, cidNumb
 
         {step === 'select' && (
           <div className="vote-signing-body">
-            {frozenTicket && <p>本次签名钱包：{accountIdToSs58(frozenTicket.accountId)} / 原岗位：{frozenTicket.roleCode} / 当前绑定版本：{frozenTicket.bindingRevision}。须使用此钱包签名。</p>}
+            {frozenTicket && <p>本次签名钱包：{accountIdToCc58(frozenTicket.accountId)} / 原岗位：{frozenTicket.roleCode} / 当前绑定版本：{frozenTicket.bindingRevision}。须使用此钱包签名。</p>}
             {roleSigners.length > 1 && !frozenTicket && (
               <div className="vote-signing-field">
                 <label>选择人员岗位</label>
@@ -142,7 +142,7 @@ export function VoteSigningFlow({ proposalId, proposalKind, roleSigners, cidNumb
                   <option value="">请选择…</option>
                   {roleSigners.map((signer) => (
                     <option key={signer.personCid+':'+signer.roleCode} value={signer.personCid+':'+signer.roleCode}>
-                      {signer.roleName || accountIdToSs58(signer.accountId)}
+                      {signer.roleName || accountIdToCc58(signer.accountId)}
                     </option>
                   ))}
                 </select>

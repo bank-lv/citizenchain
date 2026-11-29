@@ -1,4 +1,4 @@
-//! 定义货币精度、存续余额、SS58前缀和基础链参数。
+//! 定义货币精度、存续余额、CC58前缀和基础链参数。
 
 pub const TOKEN_SYMBOL: &str = "GMB"; // 公民币符号
 pub const TOKEN_DECIMALS: u32 = 2; // 精度：2 位（元 / 分制），1 GMB = 100 FEN
@@ -17,8 +17,8 @@ const _: () = {
     assert!(NATIVE_TO_ETH_RATIO == 10_000_000_000_000_000);
 };
 
-pub const SS58_FORMAT: u16 = 2027; // 地址格式前缀（SS58）
-/// Ethereum交易签名使用的ChainId，与SS58地址格式及chain spec标识分别管理。
+pub const CC58_FORMAT: u16 = 2027; // 地址格式前缀（CC58）
+/// Ethereum交易签名使用的ChainId，与CC58地址格式及chain spec标识分别管理。
 pub const ETHEREUM_CHAIN_ID: u64 = 2027;
 pub const CHAIN_NAME: &str = "CitizenChain"; // 链显示名称
 pub const CHAIN_ID: &str = "citizenchain"; // 链唯一 ID（chain spec id）

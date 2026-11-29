@@ -1,5 +1,5 @@
 // 单笔与批量共用当前钱包；分组仅用于输入，签名前展开为确定清单。
-import { ADDRESS_INPUT_PLACEHOLDER, normalizeSs58Address } from '../client/ss58';
+import { ADDRESS_INPUT_PLACEHOLDER, normalizeCc58Address } from '../client/cc58';
 import { AddressScanModal } from '../desktop/scanner';
 import { MetricHelp } from '../desktop/MetricHelp';
 import { parseYuanToFen, formatFen, quoteTransfers } from './fee';
@@ -27,7 +27,7 @@ function completeAddress(value: string) {
     if (/^0x[0-9a-fA-F]{40}$/.test(value))
         return true;
     try {
-        normalizeSs58Address(value);
+        normalizeCc58Address(value);
         return true;
     }
     catch {
@@ -154,12 +154,12 @@ export function TransferForm({ activeWallet, batchEnabled = true, nodeReady = tr
       </footer>
     </section></div>}
     {scan !== null && <AddressScanModal onResult={result => { if (scan === 'single')
-        setToAddress(result.ss58Address);
+        setToAddress(result.cc58Address);
     else {
         const group = groups.find(g => g.id === scan);
         if (group) {
             const prefix = group.addresses.trimEnd();
-            patch(scan, { addresses: (prefix ? prefix + '\n' : '') + result.ss58Address + '\n' });
+            patch(scan, { addresses: (prefix ? prefix + '\n' : '') + result.cc58Address + '\n' });
         }
     } setScan(null); }} onClose={() => setScan(null)}/>}
   </div>;

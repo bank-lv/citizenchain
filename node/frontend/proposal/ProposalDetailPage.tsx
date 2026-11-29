@@ -2,7 +2,7 @@
 
 import { proposalApi } from './api';
 import { sanitizeError } from "../client/tauri";
-import { accountIdToSs58 } from "../client/ss58";
+import { accountIdToCc58 } from "../client/cc58";
 import { formatBalance } from '../client/format';
 import { IdentityCidText } from '../client/identityCid';
 import { rolesApi } from '../institution/roles';
@@ -154,7 +154,7 @@ export function ProposalDetailPage({ proposalId, roleSigners: externalSigners, c
             </div>
             <div className="detail-row">
               <span className="detail-label">提案人</span>
-              <code className="detail-value">{accountIdToSs58(info.runtimeUpgradeDetail.proposerAccountId)}</code>
+              <code className="detail-value">{accountIdToCc58(info.runtimeUpgradeDetail.proposerAccountId)}</code>
             </div>
           </div>
         </div>
@@ -236,7 +236,7 @@ export function ProposalDetailPage({ proposalId, roleSigners: externalSigners, c
                     </div>
                     <div className="institution-assignment-field"><span className="institution-assignment-label">账户余额:</span><span className="institution-assignment-value">{balance!=null?formatBalance(balance):'—'}</span></div>
                     <div className="institution-assignment-field"><span className="institution-assignment-label">身份CID号:</span><span className="institution-assignment-value"><IdentityCidText value={voter.personCid??'—'}/></span></div>
-                    <div className="institution-assignment-field"><span className="institution-assignment-label">绑定账户:</span><span className="institution-assignment-value">{voter.accountId?accountIdToSs58(voter.accountId):'无有效当前绑定'}</span></div>
+                    <div className="institution-assignment-field"><span className="institution-assignment-label">绑定账户:</span><span className="institution-assignment-value">{voter.accountId?accountIdToCc58(voter.accountId):'无有效当前绑定'}</span></div>
                   </div>
                   {role.error && <p className="error">{role.error}</p>}
                   {pendingError && <p className="error">{pendingError}</p>}

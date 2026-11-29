@@ -179,7 +179,7 @@ export function HomeNodeSection({ onNodeReadyChange }: { onNodeReadyChange: (rea
   useEffect(() => {
     // 首次启动可能尚未生成地址，节点运行状态变化后重新读取本机账户。
     let cancelled = false;
-    api.getLocalMinerSs58Address()
+    api.getLocalMinerCc58Address()
       .then((address) => {
         if (!cancelled) setMinerAddress(address);
       })

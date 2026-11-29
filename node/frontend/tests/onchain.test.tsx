@@ -11,7 +11,7 @@ import { TransactionPanel, TransactionHistorySection } from "../onchain/Transact
 import { WalletManagerModal } from "../onchain/WalletManagerModal";
 import { RewardAccountSection } from "../control/RewardAccountSection";
 import { parseAddressQr } from "../client/parseAddressQr";
-import { accountIdToSs58 } from "../client/ss58";
+import { accountIdToCc58 } from "../client/cc58";
 import type { Wallet } from "../onchain/types";
 // @vitest-environment jsdom
 // 使用本产品 scanner 原锁的组件测试工具；执行真实组件与 IPC 参数，不发送生产交易。
@@ -35,11 +35,11 @@ vi.mock("../desktop/signing", () => ({
     return <p>合成扫码界面</p>;
   },
 }));
-vi.mock("../desktop/scanner", () => ({ AddressScanModal: ({onResult}:{onResult:(value:{ss58Address:string})=>void}) => <button onClick={()=>onResult({ss58Address:destination})}>合成地址扫码</button> }));
+vi.mock("../desktop/scanner", () => ({ AddressScanModal: ({onResult}:{onResult:(value:{cc58Address:string})=>void}) => <button onClick={()=>onResult({cc58Address:destination})}>合成地址扫码</button> }));
 
 it('矿工收款账户展示截断地址，提交时保留完整以太坊地址', async () => {
   const accountId = '0x' + '11'.repeat(32);
-  const currentAddress = accountIdToSs58(accountId);
+  const currentAddress = accountIdToCc58(accountId);
   const ethereumAddress = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed';
   mocks.invoke.mockResolvedValue({ accountId });
   const onUpdated = vi.fn();
@@ -53,7 +53,7 @@ it('矿工收款账户展示截断地址，提交时保留完整以太坊地址'
   fireEvent.click(screen.getAllByRole('button', { name: '变更地址' })[1]);
   await waitFor(() => expect(onUpdated).toHaveBeenCalledWith({ accountId }));
   expect(mocks.invoke).toHaveBeenCalledWith('set_reward_account', {
-    ss58Address: ethereumAddress, unlockPassword: 'fixture-password',
+    cc58Address: ethereumAddress, unlockPassword: 'fixture-password',
   });
 });
 
@@ -61,7 +61,7 @@ const wallet: Wallet = {
   name: '合成冷钱包', signMode: 'cold',
   accountId: `0x${'11'.repeat(32)}`,
 };
-const destination = accountIdToSs58(`0x${'22'.repeat(32)}`);
+const destination = accountIdToCc58(`0x${'22'.repeat(32)}`);
 const request = {
   get requestJson() { return JSON.stringify({i:'client-test',e:Math.floor(Date.now()/1000)+300}); }, requestId: 'client-test', expectedPayloadHash: '合成载荷摘要',
   callDataHex: '0x0400', signNonce: 7, signBlockNumber: 0, feeFen: '111', scanFrom: 0,
@@ -634,8 +634,8 @@ describe('提交成功后的表单输入', () => {
 });
 
 describe('账户二维码沿用唯一协议夹具', () => {
-  it.each([accountCode, userContact])('k=$k解析为同一公民链SS58账户', (fixture) => {
-    expect(parseAddressQr(JSON.stringify(fixture)).ss58Address).toBe(accountIdToSs58(fixture.b.n));
+  it.each([accountCode, userContact])('k=$k解析为同一公民链CC58账户', (fixture) => {
+    expect(parseAddressQr(JSON.stringify(fixture)).cc58Address).toBe(accountIdToCc58(fixture.b.n));
   });
   it('账户输入框拒绝收款码、损坏账户码和普通文本', () => {
     expect(() => parseAddressQr(JSON.stringify(userTransfer))).toThrow();
@@ -664,7 +664,7 @@ describe('批量转账分组与两种官方模式', () => {
         const submit = vi.fn();
         render(<TransferForm activeWallet={wallet} balance="1000000" onSubmit={submit}/>);
         fireEvent.click(screen.getByRole('button', { name: '批量转账' }));
-        const a = destination, b = accountIdToSs58(`0x${'33'.repeat(32)}`);
+        const a = destination, b = accountIdToCc58(`0x${'33'.repeat(32)}`);
         fireEvent.change(screen.getByLabelText('第1组金额'), { target: { value: '1.05' } });
         fireEvent.change(screen.getByLabelText('第1组地址'), { target: { value: `${a}\n${b}` } });
         expect((screen.getByLabelText('第1组地址') as HTMLTextAreaElement).value.endsWith('\n')).toBe(true);
@@ -703,7 +703,7 @@ it.each([{state:'partial',states:['success','failed','success'],success:2},{stat
   const batch=screen.getByRole('button',{name:'批量转账'});
   await waitFor(()=>expect((batch as HTMLButtonElement).disabled).toBe(false));
   fireEvent.click(batch);
-  const second=accountIdToSs58(`0x${'33'.repeat(32)}`);
+  const second=accountIdToCc58(`0x${'33'.repeat(32)}`);
   fireEvent.change(screen.getByLabelText('第1组金额'),{target:{value:'1'}});
   fireEvent.change(screen.getByLabelText('第1组地址'),{target:{value:`${destination}\n${second}`}});
   fireEvent.click(screen.getByRole('button',{name:'添加'}));

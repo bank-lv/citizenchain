@@ -6,7 +6,7 @@ import {
   type InstitutionAccount,
   type MultisigChainStatus,
 } from './api';
-import { tryEncodeSs58 } from '../codes/ss58';
+import { tryEncodeCc58 } from '../codes/cc58';
 function formatBalance(fen?: string | null): string {
   if (fen == null) return '';
   try {
@@ -60,12 +60,12 @@ export const AccountList: React.FC<Props> = ({
     {
       title: '账户地址',
       dataIndex: 'accountId',
-      // SS58 地址完整显示不截断(地址是给人核对的),小号等宽字体允许换行
+      // CC58 地址完整显示不截断(地址是给人核对的),小号等宽字体允许换行
       render: (v: string | null) => {
         if (!v) return '-';
         return (
           <span style={{ fontSize: 11, fontFamily: 'monospace', wordBreak: 'break-all' }}>
-            {tryEncodeSs58(v) || v}
+            {tryEncodeCc58(v) || v}
           </span>
         );
       },

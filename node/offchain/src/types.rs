@@ -4,7 +4,7 @@ use serde::Serialize;
 
 /// 链上 `ClearingBankNodes[cid_number]` 解码后的对前端形态。
 ///
-/// 字段为字符串/u32 友好类型,前端无需做 Bytes/SS58 自行处理。
+/// 字段为字符串/u32 友好类型,前端无需做 Bytes/CC58 自行处理。
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClearingBankNodeOnChainInfo {

@@ -4,7 +4,7 @@ import type { TransferSignRequestResult, TransferSubmitResult, Wallet, WalletSto
 // 首页交易面板专用 Tauri API；账户唯一键统一使用 account_id。
 export const transactionApi = {
   getWallets: () => invoke<WalletStore>('get_wallets'),
-    addWallet: (name: string, ss58Address: string) => invoke<Wallet>('add_wallet', { name, ss58Address: ss58Address }),
+    addWallet: (name: string, cc58Address: string) => invoke<Wallet>('add_wallet', { name, cc58Address: cc58Address }),
     removeWallet: (accountId: string) => invoke<WalletStore>('remove_wallet', { accountId: accountId }),
     setActiveWallet: (accountId: string) => invoke<WalletStore>('set_active_wallet', { accountId: accountId }),
     getWalletBalance: (accountId: string) => invoke<string | null>('get_wallet_balance', { accountId: accountId }),

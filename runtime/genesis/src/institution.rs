@@ -189,11 +189,11 @@ fn insert_derived_public_institution<T: publicentity::Config>(
     let main = AccountKind::InstitutionMain {
         cid_number: cid_bytes,
     }
-    .derive(primitives::core_const::SS58_FORMAT);
+    .derive(primitives::core_const::CC58_FORMAT);
     let fee = AccountKind::InstitutionFee {
         cid_number: cid_bytes,
     }
-    .derive(primitives::core_const::SS58_FORMAT);
+    .derive(primitives::core_const::CC58_FORMAT);
     let institution_code = parts.institution;
     // 创世不铸非法人组织(UNIN)，无父级可传。
     let required = primitives::institution_constraints::required_protocol_account_kinds(
@@ -209,7 +209,7 @@ fn insert_derived_public_institution<T: publicentity::Config>(
         let account_id = match kind {
             InstitutionProtocolAccountKind::Main => main,
             InstitutionProtocolAccountKind::Fee => fee,
-            _ => account_kind.derive(primitives::core_const::SS58_FORMAT),
+            _ => account_kind.derive(primitives::core_const::CC58_FORMAT),
         };
         insert_derived_account::<T>(
             &cid,
@@ -316,7 +316,7 @@ fn insert_public_institution<T: publicentity::Config>(
             &cid,
             bounded_account_name::<T>(account_name, "协议账户名", cid_number),
             decode_account::<T>(
-                &account_kind.derive(primitives::core_const::SS58_FORMAT),
+                &account_kind.derive(primitives::core_const::CC58_FORMAT),
                 "协议账户",
             ),
         );

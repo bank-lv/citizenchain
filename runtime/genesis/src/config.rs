@@ -27,7 +27,7 @@ use codec::{DecodeAll, Encode};
 #[cfg(feature = "std")]
 use primitives::{
     cid::china::china_cb::CHINA_CB,
-    core_const::SS58_FORMAT,
+    core_const::CC58_FORMAT,
     genesis::{CITIZENS, COUNTRY, GENESIS_CITIZEN_MAX},
 };
 #[cfg(feature = "std")]
@@ -35,7 +35,7 @@ use sc_chain_spec::{ChainSpec as _, GenericChainSpec, NoExtension};
 #[cfg(feature = "std")]
 use serde_json::{json, Value};
 #[cfg(feature = "std")]
-use sp_core::crypto::{Ss58AddressFormat, Ss58Codec};
+use sp_core::crypto::{Cc58AddressFormat, Cc58Codec};
 
 /// 冻结链规是历史拨付、初始绑定和公钥的唯一宿主资料来源。
 #[cfg(feature = "std")]
@@ -106,7 +106,7 @@ pub fn genesis_config<G: BuildGenesisConfig + Default>() -> Value {
         .skip(1)
         .map(|entry| {
             sp_runtime::AccountId32::new(entry.main_account)
-                .to_ss58check_with_version(Ss58AddressFormat::custom(SS58_FORMAT))
+                .to_cc58check_with_version(Cc58AddressFormat::custom(CC58_FORMAT))
         })
         .collect();
     let mut genesis = serde_json::to_value(G::default()).expect("汇总预设可序列化");

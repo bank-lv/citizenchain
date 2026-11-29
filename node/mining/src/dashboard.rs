@@ -254,8 +254,8 @@ fn rpc_post(method: &str, params: Value) -> Result<Value, String> {
 
 fn ensure_expected_rpc_node_uncached() -> Result<(), String> {
     let properties = rpc_post("system_properties", Value::Array(vec![]))?;
-    let ss58 = properties
-        .get("ss58Format")
+    let cc58 = properties
+        .get("cc58Format")
         .and_then(|v| {
             if let Some(raw) = v.as_u64() {
                 Some(raw)
@@ -263,9 +263,9 @@ fn ensure_expected_rpc_node_uncached() -> Result<(), String> {
                 v.as_str().and_then(|s| s.parse::<u64>().ok())
             }
         })
-        .ok_or_else(|| "RPC 节点缺少 ss58Format".to_string())?;
-    if ss58 != nodedesktop::constants::EXPECTED_SS58_PREFIX {
-        return Err(format!("RPC 链前缀不匹配：expected=2027, got={ss58}"));
+        .ok_or_else(|| "RPC 节点缺少 cc58Format".to_string())?;
+    if cc58 != nodedesktop::constants::EXPECTED_CC58_PREFIX {
+        return Err(format!("RPC 链前缀不匹配：expected=2027, got={cc58}"));
     }
 
     let name = rpc_post("system_name", Value::Array(vec![]))?
@@ -475,13 +475,13 @@ fn decode_scale_compact_u32_prefix(bytes: &[u8]) -> Option<(usize, usize)> {
     }
 }
 
-/// 将 "0x{hex}" 格式的矿工公钥转为 SS58 地址显示，失败时原样返回。
-fn hex_author_to_ss58(author_hex: &str) -> String {
+/// 将 "0x{hex}" 格式的矿工公钥转为 CC58 地址显示，失败时原样返回。
+fn hex_author_to_cc58(author_hex: &str) -> String {
     let stripped = author_hex.strip_prefix("0x").unwrap_or(author_hex);
     let Ok(bytes) = hex::decode(stripped) else {
         return author_hex.to_string();
     };
-    nodeclient::signing::account_id_to_ss58(&bytes).unwrap_or_else(|_| author_hex.to_string())
+    nodeclient::signing::account_id_to_cc58(&bytes).unwrap_or_else(|_| author_hex.to_string())
 }
 
 fn author_from_pow_digest_logs(logs: &[Value]) -> Option<String> {
@@ -781,7 +781,7 @@ fn dashboard_from_cache(
             timestamp_ms: row.timestamp_ms,
             fee: format_2_decimals_fen(row.fee_fen),
             block_reward: format_2_decimals_fen(row.block_reward_fen),
-            author: hex_author_to_ss58(&row.author),
+            author: hex_author_to_cc58(&row.author),
         })
         .collect();
 

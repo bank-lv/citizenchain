@@ -6,7 +6,7 @@ import { IdentityCidText } from '../client/identityCid';
 import { sanitizeError } from "../client/tauri";
 import { roleSigners as selectedRoleSigners } from "../institution/assignments";
 import { rolesApi } from "../institution/roles";
-import { accountIdToSs58 } from "../client/ss58";
+import { accountIdToCc58 } from "../client/cc58";
 import { CitizenSignatureModal } from "../desktop/signing";
 import type { RoleSigner } from "../institution/council";
 import type { VoteSignRequestResult } from "../client/signing";
@@ -209,7 +209,7 @@ export function ClearingBankDeclareNodePage({ cidNumber, cidFullName, onBack, on
             {signers.length === 0 ? (
               <p className="muted">本机构尚无可声明节点的有效激活记录，请先在岗位任职页完成激活。</p>
             ) : signers.length === 1 ? (
-              <code className="institution-card-address">{accountIdToSs58(signers[0].accountId)}</code>
+              <code className="institution-card-address">{accountIdToCc58(signers[0].accountId)}</code>
             ) : (
               <select
                 value={selectedSigner ? `${selectedSigner.personCid}:${selectedSigner.roleCode}` : ''}
@@ -221,7 +221,7 @@ export function ClearingBankDeclareNodePage({ cidNumber, cidFullName, onBack, on
                 <option value="">— 选择岗位 —</option>
                 {signers.map((a) => (
                   <option key={`${a.personCid}:${a.roleCode}`} value={`${a.personCid}:${a.roleCode}`}>
-                    {a.roleName} · {accountIdToSs58(a.accountId)}
+                    {a.roleName} · {accountIdToCc58(a.accountId)}
                   </option>
                 ))}
               </select>

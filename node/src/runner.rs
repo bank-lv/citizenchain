@@ -221,9 +221,9 @@ pub(crate) fn start_node_in_process(
             let thread_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 use sc_cli::CliConfiguration;
 
-                // 设置 SS58 地址前缀。
-                sp_core::crypto::set_default_ss58_version(
-                    sp_core::crypto::Ss58AddressFormat::custom(primitives::core_const::SS58_FORMAT),
+                // 设置 CC58 地址前缀。
+                sp_core::crypto::set_default_cc58_version(
+                    sp_core::crypto::Cc58AddressFormat::custom(primitives::core_const::CC58_FORMAT),
                 );
 
                 let mut cli = match crate::cli::Cli::parse_archive_from(&args) {

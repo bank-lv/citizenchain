@@ -426,7 +426,7 @@ pub(crate) fn chain_account_row(account_id: &OnChainInstitutionAccount) -> Chain
 mod detail_tests;
 
 use primitives::account_derive::{self, RESERVED_ACCOUNT_NAMES as RESERVED_ACCOUNT_NAME_BYTES};
-use primitives::core_const::SS58_FORMAT;
+use primitives::core_const::CC58_FORMAT;
 
 /// 全部 6 个受限保留账户名(单一源 = 链端 `account_derive`,UTF-8 字符串视图)。
 ///
@@ -449,5 +449,5 @@ pub(crate) fn reserved_account_names() -> [String; 6] {
 /// 关闭账户提案需要账户与主账户的裸 32 字节 AccountId(SCALE 无长度前缀),用本函数取。
 pub(crate) fn derive_account_bytes(cid_number: &str, account_name: &str) -> Option<[u8; 32]> {
     account_derive::institution_kind_by_name(cid_number.as_bytes(), account_name.as_bytes())
-        .map(|kind| kind.derive(SS58_FORMAT))
+        .map(|kind| kind.derive(CC58_FORMAT))
 }

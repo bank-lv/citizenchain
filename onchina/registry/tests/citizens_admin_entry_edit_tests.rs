@@ -52,8 +52,8 @@ fn citizen_outputs_only_expose_canonical_account_identity() {
         serde_json::to_value(crate::citizens::model::citizen_row_from_record(&record)).unwrap(),
     ] {
         assert_eq!(output["accountId"], account_id);
-        assert!(output.get("ss58Address").is_none());
-        assert!(output.get("ss58_address").is_none());
+        assert!(output.get("cc58Address").is_none());
+        assert!(output.get("cc58_address").is_none());
     }
     assert_eq!(
         resolve_citizen_account(&account_id).unwrap().account_id,

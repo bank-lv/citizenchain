@@ -10,15 +10,15 @@ use frame_benchmarking_cli::BenchmarkCmd;
 use frame_benchmarking_cli::ExtrinsicFactory;
 #[cfg(feature = "runtime-benchmarks")]
 use frame_benchmarking_cli::SUBSTRATE_REFERENCE_HARDWARE;
-use primitives::core_const::SS58_FORMAT;
+use primitives::core_const::CC58_FORMAT;
 use primitives::core_const::SUPPORT_URL;
 use runtime::Block;
 #[cfg(feature = "runtime-benchmarks")]
 use runtime::EXISTENTIAL_DEPOSIT;
 use sc_cli::SubstrateCli;
 use sc_service::PartialComponents;
-use sp_core::crypto::set_default_ss58_version;
-use sp_core::crypto::Ss58AddressFormat;
+use sp_core::crypto::set_default_cc58_version;
+use sp_core::crypto::Cc58AddressFormat;
 #[cfg(feature = "runtime-benchmarks")]
 use sp_keyring::Sr25519Keyring;
 
@@ -66,7 +66,7 @@ impl SubstrateCli for Cli {
 /// Parse and run command line arguments
 pub fn run() -> sc_cli::Result<()> {
     // 统一 CLI/chain-spec 序列化时的地址显示前缀，避免默认回落到 42。
-    set_default_ss58_version(Ss58AddressFormat::custom(SS58_FORMAT));
+    set_default_cc58_version(Cc58AddressFormat::custom(CC58_FORMAT));
 
     let mut cli = crate::cli::Cli::parse_archive_from(std::env::args_os())
         .unwrap_or_else(|error| error.exit());

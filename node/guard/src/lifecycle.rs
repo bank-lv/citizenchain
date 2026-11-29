@@ -17,7 +17,7 @@ use primitives::cid::code::profit_policy;
 use primitives::cid::code::province_code_text;
 use primitives::cid::code::InstitutionCode;
 use primitives::cid::code::ProfitPolicy;
-use primitives::core_const::SS58_FORMAT;
+use primitives::core_const::CC58_FORMAT;
 use sp_crypto_hashing::blake2_128;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -431,7 +431,7 @@ fn validate_account_record(
 ) -> Result<(), GuardError> {
     let kind = institution_kind_by_name(cid, name)
         .ok_or(crate::guard::cid_lifecycle::GuardError::AccountAddressMismatch)?;
-    if kind.derive(SS58_FORMAT) != record.address {
+    if kind.derive(CC58_FORMAT) != record.address {
         return Err(crate::guard::cid_lifecycle::GuardError::AccountAddressMismatch);
     }
     Ok(())

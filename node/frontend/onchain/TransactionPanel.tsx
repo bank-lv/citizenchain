@@ -5,7 +5,7 @@ import type { TransferDraft, Wallet, WalletStore, WalletBalanceState, TransferSu
 import { WalletManagerModal } from "./WalletManagerModal";
 import { TransferForm } from "./TransferForm";
 import { TransferSigningFlow } from "./TransferSigningFlow";
-import { accountIdToSs58 } from '../client/ss58';
+import { accountIdToCc58 } from '../client/cc58';
 import { formatFen, quoteTransfers } from './fee';
 import { MetricHelp } from "../desktop/MetricHelp";
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -266,7 +266,7 @@ export function TransactionHistorySection(){
       {visible.length>0&&<table className="transaction-history-table"><thead><tr><th>时间</th><th>钱包</th><th>类型</th><th>金额</th><th>手续费</th><th>状态</th></tr></thead><tbody>{visible.map(record=>{
         const date=new Date(record.timestamp),income=record.direction==='received';
         return <tr key={`${record.blockNumber}:${record.eventIndex}:${record.accountId}:${record.direction}`}>
-          <td>{Number.isNaN(date.getTime())?'—':date.toLocaleString()}</td><td>{names.get(record.accountId)??accountIdToSs58(record.accountId)}</td>
+          <td>{Number.isNaN(date.getTime())?'—':date.toLocaleString()}</td><td>{names.get(record.accountId)??accountIdToCc58(record.accountId)}</td>
           <td>{income?'收入':'支出'}</td><td>{income?'+':'-'}{formatFen(record.amountFen)} 元</td>
           <td>{formatFen(record.feeFen)} 元</td><td>{stateLabel[record.state]??'未知'}</td>
         </tr>;

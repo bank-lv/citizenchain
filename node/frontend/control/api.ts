@@ -15,9 +15,9 @@ export const settingsApi = {
   startOnChinaPlatform: () => invoke<OnChinaPlatformState>('start_onchina_platform'),
   stopOnChinaPlatform: () => invoke<OnChinaPlatformState>('stop_onchina_platform'),
   getRewardAccount: () => invoke<RewardAccount>('get_reward_account'),
-  setRewardAccount: (ss58Address: string, unlockPassword: string) =>
+  setRewardAccount: (cc58Address: string, unlockPassword: string) =>
     invoke<RewardAccount>('set_reward_account', {
-      ss58Address,
+      cc58Address,
       unlockPassword: unlockPassword,
     }),
   getBootnodeKey: () => invoke<BootnodeKey>('get_bootnode_key'),
@@ -50,7 +50,7 @@ export const homeNodeApi = {
   stopNode: () => invoke<NodeStatus>('stop_node'),
   getChainStatus: () => invoke<ChainStatus>('get_chain_status'),
   getNodeIdentity: () => invoke<NodeIdentity>('get_node_identity'),
-  getLocalMinerSs58Address: () => invoke<string | null>('get_local_miner_ss58_address'),
+  getLocalMinerCc58Address: () => invoke<string | null>('get_local_miner_cc58_address'),
   getTotalIssuance: () => invoke<TotalIssuance>('get_total_issuance'),
   getTotalStake: () => invoke<TotalStake>('get_total_stake'),
   getTotalFrozen: () => invoke<TotalFrozen>('get_total_frozen'),

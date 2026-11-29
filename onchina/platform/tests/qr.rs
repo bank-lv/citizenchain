@@ -50,13 +50,13 @@ fn account_id_code_parser_rejects_aliases_extra_and_temporary_fields() {
 
 #[test]
 fn account_id_code_parser_rejects_noncanonical_account_id() {
-    // SS58 不是授权主键,钱包码只收 account_id。
-    let ss58_address =
-        crate::crypto::pubkey::account_id_to_ss58(ACCOUNT_ID).expect("测试账户可转 SS58");
-    let mut as_ss58: serde_json::Value =
+    // CC58 不是授权主键,钱包码只收 account_id。
+    let cc58_address =
+        crate::crypto::pubkey::account_id_to_cc58(ACCOUNT_ID).expect("测试账户可转 CC58");
+    let mut as_cc58: serde_json::Value =
         serde_json::from_str(&account_id_code_json()).expect("测试 JSON");
-    as_ss58["b"]["n"] = serde_json::json!(ss58_address);
-    assert!(parse_account_id_code(&as_ss58.to_string()).is_err());
+    as_cc58["b"]["n"] = serde_json::json!(cc58_address);
+    assert!(parse_account_id_code(&as_cc58.to_string()).is_err());
 
     // 大写 hex、缺 0x、首尾空格全部拒绝。
     for bad in [

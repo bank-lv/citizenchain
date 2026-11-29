@@ -1,6 +1,6 @@
-//! 验证签名使用的SCALE、摘要及SS58转换。
+//! 验证签名使用的SCALE、摘要及CC58转换。
 
-use crate::signing::account_id_to_ss58;
+use crate::signing::account_id_to_cc58;
 use crate::signing::classify_invalid_tx;
 use crate::signing::dry_run_reject_message;
 use crate::signing::encode_compact_u32;
@@ -28,12 +28,12 @@ fn sha256_hash_deterministic() {
 }
 
 #[test]
-fn account_id_to_ss58_roundtrip() {
+fn account_id_to_cc58_roundtrip() {
     let account_id = [0xAAu8; 32];
-    let ss58 = account_id_to_ss58(&account_id).unwrap();
-    assert!(!ss58.is_empty());
+    let cc58 = account_id_to_cc58(&account_id).unwrap();
+    assert!(!cc58.is_empty());
     // 验证可以用 bs58 解码回来
-    let decoded = bs58::decode(&ss58).into_vec().unwrap();
+    let decoded = bs58::decode(&cc58).into_vec().unwrap();
     assert_eq!(&decoded[2..34], &account_id);
 }
 
@@ -181,12 +181,12 @@ fn recipient_never_falls_back_to_a_different_account_during_backfill() {
 }
 
 #[test]
-fn recipient_ss58_remains_offline_and_ethereum_invalid_input_never_reads_chain() {
+fn recipient_cc58_remains_offline_and_ethereum_invalid_input_never_reads_chain() {
     use crate::signing::resolve_recipient_account_id_with_rpc;
     let account = [0xAA; 32];
-    let ss58 = account_id_to_ss58(&account).unwrap();
+    let cc58 = account_id_to_cc58(&account).unwrap();
     assert_eq!(
-        resolve_recipient_account_id_with_rpc(&format!(" {ss58} "), |_, _| panic!("SS58无需RPC"))
+        resolve_recipient_account_id_with_rpc(&format!(" {cc58} "), |_, _| panic!("CC58无需RPC"))
             .unwrap(),
         account
     );
@@ -211,7 +211,7 @@ fn recipient_ss58_remains_offline_and_ethereum_invalid_input_never_reads_chain()
 }
 
 #[test]
-fn recipient_ethereum_checksum_vectors_and_unmapped_accounts_match_ss58() {
+fn recipient_ethereum_checksum_vectors_and_unmapped_accounts_match_cc58() {
     use serde_json::Value;
     // EIP-55 官方向量：全大写、全小写及混合大小写均合法。
     for address in [
@@ -225,9 +225,9 @@ fn recipient_ethereum_checksum_vectors_and_unmapped_accounts_match_ss58() {
         let mut expected = [0xEE; 32];
         expected[..20].copy_from_slice(&hex::decode(&address[2..]).unwrap());
         assert_eq!(account, expected);
-        let ss58 = account_id_to_ss58(&account).unwrap();
+        let cc58 = account_id_to_cc58(&account).unwrap();
         assert_eq!(
-            crate::signing::resolve_recipient_account_id(&ss58).unwrap(),
+            crate::signing::resolve_recipient_account_id(&cc58).unwrap(),
             account
         );
     }

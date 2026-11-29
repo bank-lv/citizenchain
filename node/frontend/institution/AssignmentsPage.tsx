@@ -2,7 +2,7 @@
 import {useState,useEffect,useRef} from 'react';
 import {rolesApi} from './roles';
 import {assignmentRows,type RoleAccess,type RoleAccessRequest,type InstitutionRef,type InstitutionRolesState,type AssignmentRow} from './assignments';
-import {accountIdToSs58} from '../client/ss58';
+import {accountIdToCc58} from '../client/cc58';
 import {formatBalance} from '../client/format';
 import {IdentityCidText} from '../client/identityCid';
 import {CitizenSignatureModal} from '../desktop/signing';
@@ -85,7 +85,7 @@ export function AssignmentsPage({cidNumber,orgType,accountRef,onBack}:{cidNumber
      </div>
      <div className="institution-assignment-field"><span className="institution-assignment-label">账户余额:</span><span className="institution-assignment-value">{balance!=null?formatBalance(balance):'—'}</span></div>
      <div className="institution-assignment-field"><span className="institution-assignment-label">身份CID号:</span><span className="institution-assignment-value"><IdentityCidText value={a.personCid}/></span></div>
-     <div className="institution-assignment-field"><span className="institution-assignment-label">绑定账户:</span><span className="institution-assignment-value">{a.accountId?accountIdToSs58(a.accountId):'无有效绑定'}</span></div>
+     <div className="institution-assignment-field"><span className="institution-assignment-label">绑定账户:</span><span className="institution-assignment-value">{a.accountId?accountIdToCc58(a.accountId):'无有效绑定'}</span></div>
     </div>
    </div>;
   })}</div>

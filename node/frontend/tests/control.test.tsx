@@ -30,7 +30,7 @@ const homeReceipts: Record<string, unknown> = {
   get_total_issuance: {totalIssuance:'100.00'},
   get_total_stake: {totalStake:'20.00'},
   get_total_frozen: {totalFrozen:'75.25'},
-  get_local_miner_ss58_address: null,
+  get_local_miner_cc58_address: null,
 };
 function deferred<T>() {
   let resolve!: (value:T) => void;

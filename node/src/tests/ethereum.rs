@@ -44,8 +44,8 @@ use sc_service::PruningMode;
 use sc_service::Role;
 use sc_service::TransactionPoolOptions;
 use sp_blockchain::HeaderBackend;
-use sp_core::crypto::Ss58AddressFormat;
-use sp_core::crypto::Ss58Codec;
+use sp_core::crypto::Cc58AddressFormat;
+use sp_core::crypto::Cc58Codec;
 use sp_core::sr25519;
 use sp_core::Pair;
 use sp_core::H160;
@@ -947,8 +947,8 @@ fn chain_spec_with_accounts(
     // 正式创世、链身份和 Runtime 源码不从此测试配置取得。
     let authority = sp_consensus_grandpa::AuthorityId::from(Ed25519Keyring::Alice.public());
     genesis["grandpa"]["authorities"] = serde_json::json!([[
-        authority.to_ss58check_with_version(Ss58AddressFormat::custom(
-            primitives::core_const::SS58_FORMAT
+        authority.to_cc58check_with_version(Cc58AddressFormat::custom(
+            primitives::core_const::CC58_FORMAT
         )),
         1,
     ]]);
@@ -962,15 +962,15 @@ fn chain_spec_with_accounts(
             .as_array_mut()
             .unwrap()
             .push(serde_json::json!([
-                account.to_ss58check_with_version(Ss58AddressFormat::custom(
-                    primitives::core_const::SS58_FORMAT
+                account.to_cc58check_with_version(Cc58AddressFormat::custom(
+                    primitives::core_const::CC58_FORMAT
                 )),
                 1_000_000_000_000u128,
             ]));
     }
     for (account, balance) in accounts {
-        let address = account.to_ss58check_with_version(Ss58AddressFormat::custom(
-            primitives::core_const::SS58_FORMAT,
+        let address = account.to_cc58check_with_version(Cc58AddressFormat::custom(
+            primitives::core_const::CC58_FORMAT,
         ));
         let balances = genesis["balances"]["balances"].as_array_mut().unwrap();
         balances.retain(|entry| entry[0] != address);
@@ -978,8 +978,8 @@ fn chain_spec_with_accounts(
     }
     let mut properties = Properties::new();
     properties.insert(
-        "ss58Format".into(),
-        serde_json::json!(primitives::core_const::SS58_FORMAT),
+        "cc58Format".into(),
+        serde_json::json!(primitives::core_const::CC58_FORMAT),
     );
     properties.insert("tokenDecimals".into(), serde_json::json!(2));
     properties.insert("tokenSymbol".into(), serde_json::json!("GMB"));
@@ -3467,7 +3467,7 @@ async fn signed_transactions_receipts_logs_finality_reorg_and_restart_over_real_
             * U256::from(primitives::core_const::NATIVE_TO_ETH_RATIO)
     );
     // Receive through a native account's Ethereum alias, using a real signed
-    // Ethereum transaction. The SS58/AccountId balance must change on all peers.
+    // Ethereum transaction. The CC58/AccountId balance must change on all peers.
     let native_recipient = sp_runtime::AccountId32::new([0xa7; 32]);
     let native_address =
         <pallet_revive::AccountId32Mapper<runtime::Runtime> as pallet_revive::AddressMapper<
@@ -3842,8 +3842,8 @@ async fn native_batch_success_fees_over_real_tls_wasm() {
     let (url,server)=serve(&partial,&credentials).await;
     let mut node=start_test_network(&mut config,partial,true);node.start_finality();
     assert_eq!(rpc(&http,&url,"transaction_transferPolicy",serde_json::json!([])).await,serde_json::json!({"executionFee":true,"batchEnabled":true}));
-    let to=nodeclient::signing::account_id_to_ss58(&[0xa7;32]).unwrap();
-    let missing=nodeclient::signing::account_id_to_ss58(&[0xa8;32]).unwrap();
+    let to=nodeclient::signing::account_id_to_cc58(&[0xa7;32]).unwrap();
+    let missing=nodeclient::signing::account_id_to_cc58(&[0xa8;32]).unwrap();
     for (offset,(mode,all_failed,expected,fee)) in [("force_batch",false,vec!["success","failed","success"],"21"),("batch_all",false,vec!["rolled_back","rolled_back","rolled_back"],"0"),("batch",false,vec!["success","failed","not_executed"],"10"),("transfer",false,vec!["failed"],"0"),("force_batch",true,vec!["failed","failed"],"0")].into_iter().enumerate() {
         let items=if all_failed {serde_json::json!([{"toAddress":missing,"amountFen":"1","remark":""},{"toAddress":missing,"amountFen":"1","remark":""}])} else if mode=="transfer" {serde_json::json!([{"toAddress":missing,"amountFen":"1","remark":""}])} else {serde_json::json!([{ "toAddress":to,"amountFen":"100","remark":""},{"toAddress":missing,"amountFen":"1","remark":""},{"toAddress":to,"amountFen":"10500","remark":""}])};
         let wrong=nodedesktop::security::issue_miner_transfer_token().unwrap();

@@ -1,11 +1,11 @@
 // 从支持的地址二维码解析收款账户并报告准确码型。
 
-import { accountIdToSs58 } from "./ss58";
+import { accountIdToCc58 } from "./cc58";
 import { parseQrEnvelope, QrParseError, type AccountIdCodeBody, type UserContactBody } from "./citizenQr";
 
 
 export type AddressScanResult = {
-  ss58Address: string;
+  cc58Address: string;
 };
 
 export function parseAddressQr(raw: string): AddressScanResult {
@@ -20,11 +20,11 @@ export function parseAddressQr(raw: string): AddressScanResult {
 
   if (env.kind === 'account_id_code') {
     const body = env.body as AccountIdCodeBody;
-    return { ss58Address: accountIdToSs58(body.account_id) };
+    return { cc58Address: accountIdToCc58(body.account_id) };
   }
   if (env.kind === 'user_contact') {
     const body = env.body as UserContactBody;
-    return { ss58Address: accountIdToSs58(body.account_id) };
+    return { cc58Address: accountIdToCc58(body.account_id) };
   }
   throw new Error('此地址框只接受用户码或账户码');
 }

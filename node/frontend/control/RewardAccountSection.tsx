@@ -2,7 +2,7 @@
 
 import { sanitizeError } from "../client/tauri";
 import { AddressScanModal } from "../desktop/scanner";
-import { accountIdToSs58, ADDRESS_INPUT_PLACEHOLDER, normalizeSs58Address } from "../client/ss58";
+import { accountIdToCc58, ADDRESS_INPUT_PLACEHOLDER, normalizeCc58Address } from "../client/cc58";
 import { settingsApi as api } from "./api";
 import type { RewardAccount } from "./types";
 import scanIcon from "../../../icons/scan.svg?url";
@@ -15,7 +15,7 @@ type Props = {
 
 type BindStatus = null | 'binding' | 'success' | 'failed' | 'timeout';
 
-/** 管理奖励账户；账户 ID 是唯一标识，SS58 地址仅用于输入与展示。 */
+/** 管理奖励账户；账户 ID 是唯一标识，CC58 地址仅用于输入与展示。 */
 export function RewardAccountSection({ rewardAccount, onUpdated }: Props) {
   const [input, setInput] = useState('');
   const [showPasswordModal, setShowPasswordModal] = useState(false);
@@ -25,7 +25,7 @@ export function RewardAccountSection({ rewardAccount, onUpdated }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [bindStatus, setBindStatus] = useState<BindStatus>(null);
   const [showAddressScan, setShowAddressScan] = useState(false);
-  const boundAddress = rewardAccount.accountId ? accountIdToSs58(rewardAccount.accountId) : null;
+  const boundAddress = rewardAccount.accountId ? accountIdToCc58(rewardAccount.accountId) : null;
   const hasBoundAddress = boundAddress !== null;
   const actionText = hasBoundAddress ? '变更地址' : '绑定地址';
 
@@ -128,7 +128,7 @@ export function RewardAccountSection({ rewardAccount, onUpdated }: Props) {
               const address = input.trim();
               nextAddress = address.startsWith('0x')
                 ? address
-                : normalizeSs58Address(address, ADDRESS_INPUT_PLACEHOLDER);
+                : normalizeCc58Address(address, ADDRESS_INPUT_PLACEHOLDER);
             } catch (e) {
               setError(sanitizeError(e));
               return;
@@ -147,7 +147,7 @@ export function RewardAccountSection({ rewardAccount, onUpdated }: Props) {
 
       {showAddressScan && (
         <AddressScanModal
-          onResult={({ ss58Address }) => { setInput(ss58Address); setShowAddressScan(false); }}
+          onResult={({ cc58Address }) => { setInput(cc58Address); setShowAddressScan(false); }}
           onClose={() => setShowAddressScan(false)}
         />
       )}

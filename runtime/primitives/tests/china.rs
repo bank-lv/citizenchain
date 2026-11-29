@@ -3,7 +3,7 @@
 mod derive {
 
     use crate::account_derive::AccountKind;
-    use crate::core_const::SS58_FORMAT;
+    use crate::core_const::CC58_FORMAT;
 
     #[test]
     fn china_ch_main_fee_accounts_match_derive_primitive() {
@@ -11,13 +11,13 @@ mod derive {
             let cid = n.cid_number.as_bytes();
             assert_eq!(
                 n.main_account,
-                AccountKind::InstitutionMain { cid_number: cid }.derive(SS58_FORMAT),
+                AccountKind::InstitutionMain { cid_number: cid }.derive(CC58_FORMAT),
                 "省储行 {} 主账户派生漂移",
                 n.cid_full_name
             );
             assert_eq!(
                 n.fee_account,
-                AccountKind::InstitutionFee { cid_number: cid }.derive(SS58_FORMAT),
+                AccountKind::InstitutionFee { cid_number: cid }.derive(CC58_FORMAT),
                 "省储行 {} 费用账户派生漂移",
                 n.cid_full_name
             );
@@ -30,13 +30,13 @@ mod derive {
             let cid = n.cid_number.as_bytes();
             assert_eq!(
                 n.main_account,
-                AccountKind::InstitutionMain { cid_number: cid }.derive(SS58_FORMAT),
+                AccountKind::InstitutionMain { cid_number: cid }.derive(CC58_FORMAT),
                 "储委会 {} 主账户派生漂移",
                 n.cid_full_name
             );
             assert_eq!(
                 n.fee_account,
-                AccountKind::InstitutionFee { cid_number: cid }.derive(SS58_FORMAT),
+                AccountKind::InstitutionFee { cid_number: cid }.derive(CC58_FORMAT),
                 "储委会 {} 费用账户派生漂移",
                 n.cid_full_name
             );
@@ -51,14 +51,14 @@ mod derive {
                     let cid = n.cid_number.as_bytes();
                     assert_eq!(
                         n.main_account,
-                        AccountKind::InstitutionMain { cid_number: cid }.derive(SS58_FORMAT),
+                        AccountKind::InstitutionMain { cid_number: cid }.derive(CC58_FORMAT),
                         "{} {} 主账户派生漂移",
                         $label,
                         n.cid_full_name
                     );
                     assert_eq!(
                         n.fee_account,
-                        AccountKind::InstitutionFee { cid_number: cid }.derive(SS58_FORMAT),
+                        AccountKind::InstitutionFee { cid_number: cid }.derive(CC58_FORMAT),
                         "{} {} 费用账户派生漂移",
                         $label,
                         n.cid_full_name

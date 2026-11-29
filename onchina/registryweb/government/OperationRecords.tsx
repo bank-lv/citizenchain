@@ -16,7 +16,7 @@ import {
   type InstitutionCodeLabelMap,
 } from '@gmb/onchina-platform/institutions/institutionLabels';
 import { adminRequest } from '@gmb/onchina-platform/http';
-import { tryEncodeSs58 } from '@gmb/onchina-platform/codes/ss58';
+import { tryEncodeCc58 } from '@gmb/onchina-platform/codes/cc58';
 import { normalizeNoticeText } from '@gmb/onchina-platform/controls/notice';
 
 type AuditLogEntry = {
@@ -195,10 +195,10 @@ export const OperationRecords: React.FC<Props> = ({ auth, cidNumber }) => {
             title: '操作者账户',
             dataIndex: 'actorAccountId',
             width: 240,
-            // 账户给人看时优先转 SS58;完整显示不截断,允许换行。
+            // 账户给人看时优先转 CC58;完整显示不截断,允许换行。
             render: (v: string) => (
               <Typography.Text style={{ fontSize: 12, fontFamily: 'monospace', wordBreak: 'break-all' }}>
-                {tryEncodeSs58(v) || v}
+                {tryEncodeCc58(v) || v}
               </Typography.Text>
             ),
           },

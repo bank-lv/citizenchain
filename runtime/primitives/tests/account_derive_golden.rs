@@ -1,7 +1,7 @@
 //! 以冻结向量验证账户派生，支持显式更新所属黄金样例。
 
 use primitives::account_derive::AccountKind;
-use primitives::core_const::{GMB, SS58_FORMAT};
+use primitives::core_const::{GMB, CC58_FORMAT};
 
 const FIXTURE_PATH: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -56,32 +56,32 @@ fn derive_vector(v: &serde_json::Value) -> [u8; 32] {
         "InstitutionMain" => AccountKind::InstitutionMain {
             cid_number: cid.expect("缺 cid_number").as_bytes(),
         }
-        .derive(SS58_FORMAT),
+        .derive(CC58_FORMAT),
         "InstitutionFee" => AccountKind::InstitutionFee {
             cid_number: cid.expect("缺 cid_number").as_bytes(),
         }
-        .derive(SS58_FORMAT),
+        .derive(CC58_FORMAT),
         "InstitutionStake" => AccountKind::InstitutionStake {
             cid_number: cid.expect("缺 cid_number").as_bytes(),
         }
-        .derive(SS58_FORMAT),
+        .derive(CC58_FORMAT),
         "InstitutionSafetyFund" => AccountKind::InstitutionSafetyFund {
             cid_number: cid.expect("缺 cid_number").as_bytes(),
         }
-        .derive(SS58_FORMAT),
+        .derive(CC58_FORMAT),
         "InstitutionHe" => AccountKind::InstitutionHe {
             cid_number: cid.expect("缺 cid_number").as_bytes(),
         }
-        .derive(SS58_FORMAT),
+        .derive(CC58_FORMAT),
         "InstitutionClearing" => AccountKind::InstitutionClearing {
             cid_number: cid.expect("缺 cid_number").as_bytes(),
         }
-        .derive(SS58_FORMAT),
+        .derive(CC58_FORMAT),
         "InstitutionNamed" => AccountKind::InstitutionNamed {
             cid_number: cid.expect("缺 cid_number").as_bytes(),
             account_name: name.expect("缺 account_name").as_bytes(),
         }
-        .derive(SS58_FORMAT),
+        .derive(CC58_FORMAT),
         "Personal" => {
             let creator_account_id =
                 hex_decode_32(creator_account_id_text.expect("Personal 缺 creator_account_id"));
@@ -89,7 +89,7 @@ fn derive_vector(v: &serde_json::Value) -> [u8; 32] {
                 creator_account_id: &creator_account_id,
                 account_name: name.expect("缺 account_name").as_bytes(),
             }
-            .derive(SS58_FORMAT)
+            .derive(CC58_FORMAT)
         }
         other => panic!("未知向量 kind: {other}"),
     }
@@ -151,9 +151,9 @@ fn account_derive_golden_vectors() {
     // fixture 头部必须与链端常量一致。
     let mut fixture = load_fixture();
     assert_eq!(
-        fixture["ss58_format"].as_u64(),
-        Some(SS58_FORMAT as u64),
-        "fixture ss58_format 与链端 SS58_FORMAT 不一致"
+        fixture["cc58_format"].as_u64(),
+        Some(CC58_FORMAT as u64),
+        "fixture cc58_format 与链端 CC58_FORMAT 不一致"
     );
     assert_eq!(
         fixture["domain"].as_str(),

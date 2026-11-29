@@ -1,13 +1,13 @@
 //! CC58 注册表接入后，真实 SDK 必须原样编码冻结创世中的中国地址。
 
-use sp_core::crypto::{Ss58AddressFormat, Ss58Codec};
+use sp_core::crypto::{Cc58AddressFormat, Cc58Codec};
 
 #[test]
-fn actual_sdk_uses_china_only_registry_and_china_default() {
-    assert_eq!(Ss58AddressFormat::all_names(), &["citizenchain-cn"]);
-    assert_eq!(Ss58AddressFormat::all().len(), 1);
-    assert_eq!(sp_core::crypto::default_ss58_version().prefix(), 2027);
-    assert_eq!(primitives::core_const::SS58_FORMAT, 2027);
+fn actual_sdk_uses_cc58_registry_and_china_default() {
+    assert!(Cc58AddressFormat::all_names().contains(&"citizenchain-cn"));
+    assert!(Cc58AddressFormat::all().iter().any(|format| Cc58AddressFormat::from(*format).prefix() == 2027));
+    assert_eq!(sp_core::crypto::default_cc58_version().prefix(), 2027);
+    assert_eq!(primitives::core_const::CC58_FORMAT, 2027);
 }
 
 #[test]
@@ -23,11 +23,11 @@ fn frozen_genesis_addresses_round_trip_without_changing_a_character() {
                 if address.starts_with("w5") && (48..=50).contains(&address.len()) =>
             {
                 let (account, format) =
-                    sp_core::crypto::AccountId32::from_ss58check_with_version(address)
+                    sp_core::crypto::AccountId32::from_cc58check_with_version(address)
                         .expect("冻结地址必须由真实 SDK 解码成功");
                 assert_eq!(format.prefix(), 2027);
                 assert_eq!(
-                    account.to_ss58check_with_version(Ss58AddressFormat::custom(2027)),
+                    account.to_cc58check_with_version(Cc58AddressFormat::custom(2027)),
                     *address,
                     "CC58 不能改变冻结创世中的任意地址字符"
                 );

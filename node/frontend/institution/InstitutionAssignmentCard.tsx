@@ -2,7 +2,7 @@
 import type {ReactNode} from 'react';
 import type {AssignmentRow} from './assignments';
 import {IdentityCidText} from '../client/identityCid';
-import {accountIdToSs58} from '../client/ss58';
+import {accountIdToCc58} from '../client/cc58';
 import {formatBalance} from '../client/format';
 export function InstitutionAssignmentCard({assignment:a,index,balanceFen,action,status,className}:{assignment:AssignmentRow;index?:number;balanceFen?:string|null;action?:ReactNode;status?:ReactNode;className?:string}){
  const day=(n:number)=>n?new Date(n*86400000).toISOString().slice(0,10):'—';
@@ -13,6 +13,6 @@ export function InstitutionAssignmentCard({assignment:a,index,balanceFen,action,
   <p>来源：{a.assignmentSourceLabel}</p>
   <p>账户余额：{balanceFen!=null?formatBalance(balanceFen):'—'}</p>
   <p>身份CID号：<IdentityCidText value={a.personCid}/></p>
-  <p>绑定账户：{a.accountId?<code>{accountIdToSs58(a.accountId)}</code>:'无有效绑定'}</p>
+  <p>绑定账户：{a.accountId?<code>{accountIdToCc58(a.accountId)}</code>:'无有效绑定'}</p>
  </div>;
 }
