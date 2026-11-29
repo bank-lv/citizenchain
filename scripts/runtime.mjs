@@ -1,4 +1,5 @@
-// 编译并核对本轮 Runtime WASM，正式产物和测试夹具共用编译流程。
+#!/usr/bin/env node
+// 在隔离输入中编译和核验Runtime候选，按正式版本推导升级版本。
 
 import {copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync,
   openSync, closeSync, fstatSync, readSync, constants as fileConstants} from 'node:fs';
@@ -46,50 +47,99 @@ function runtimeCertificateDirectory() {
   return join(homedir(), 'Library/Application Support/gmb');
 }
 
-function inspectCertificateAcl(path, privatePath) {
-  const output = execFileSync('/bin/ls', ['-lde', path], {env: {LC_ALL: 'C'}, encoding: 'utf8',
-    maxBuffer: maximumRpcBytes, timeout: 2500, stdio: ['ignore', 'pipe', 'pipe']});
-  const readOnly = /^(read|list|execute|search|readattr|readextattr|readsecurity|synchronize)$/u;
-  for (const line of output.trimEnd().split('\n').slice(1)) {
-    const entry = /^\s*\d+: (?:user|group):.+ (allow|deny) ([a-z_,]+)$/u.exec(line);
-    if (privatePath || !entry || entry[1] === 'allow' && !entry[2].split(',').every(value => readOnly.test(value))) fail('公开证书路径ACL无效');
+function assertCertificateAcl(output, privatePath) {
+  const lines = output.trimEnd().split('\n');
+  if (!lines[0]) fail('公开证书路径ACL无法确认');
+  for (const line of lines.slice(1)) {
+    const match = /^\s*[0-9]+: (.+)$/u.exec(line);
+    if (!match || privatePath) fail('公开证书目录或文件存在附加ACL');
+    const entry = /^((?:user|group):.+) (allow|deny) ([a-z_,]+)$/u.exec(match[1]);
+    if (!entry) fail('公开证书路径ACL身份或权限无法确认');
+    if (entry[2] === 'deny') continue;
+    if (!entry[3].split(',').every(value =>
+      ['read', 'list', 'execute', 'search', 'readattr', 'readextattr', 'readsecurity', 'synchronize'].includes(value.trim()))) {
+      fail('公开证书祖先目录允许额外写入');
+    }
   }
 }
 
-export function readRuntimeCertificate(directory = runtimeCertificateDirectory(), {files = certificateFiles, inspectAcl = inspectCertificateAcl} = {}) {
-  if (!isAbsolute(directory) || files.realpathSync(directory) !== directory ||
-      !fileConstants.O_NOFOLLOW || !fileConstants.O_NONBLOCK) fail('公开证书目录或文件系统无效');
-  const uid = process.geteuid();
-  for (let path = directory;; path = dirname(path)) {
-    const stat = files.lstatSync(path);
-    const own = path === directory;
-    if (!stat.isDirectory() || ![0, uid].includes(stat.uid) || stat.mode & 0o022 ||
-        own && (stat.uid !== uid || (stat.mode & 0o7777) !== 0o700)) fail('公开证书目录权限无效');
-    inspectAcl(path, own);
-    if (dirname(path) === path) break;
+function inspectCertificateAcl(path, privatePath) {
+  if (process.platform !== 'darwin') fail('无法检查macOS公开证书ACL');
+  let output;
+  try { output = execFileSync('/bin/ls', ['-lde', path], {env: {LC_ALL: 'C'}, encoding: 'utf8',
+    maxBuffer: maximumRpcBytes, timeout: 2500, stdio: ['ignore', 'pipe', 'pipe']}); }
+  catch { fail('无法检查公开证书ACL'); }
+  assertCertificateAcl(output, privatePath);
+}
+
+function certificateFileMetadata(value, uid) {
+  if (!value.isFile() || value.uid !== BigInt(uid) || (value.mode & 0o7777n) !== 0o600n
+      || value.nlink !== 1n || value.size === 0n || value.size > BigInt(maximumRpcBytes)) {
+    fail('公开证书文件类型、所有者或权限无效');
   }
+}
+
+function sameCertificateFile(left, right) {
+  return ['dev', 'ino', 'size', 'mtimeNs', 'ctimeNs'].every(key => left[key] === right[key]);
+}
+
+function certificateDirectory(directory, files, inspectAcl, uid) {
+  if (!isAbsolute(directory) || resolve(directory) !== directory || files.realpathSync(directory) !== directory) {
+    fail('公开证书目录不能经过链接');
+  }
+  let path = directory, identity;
+  for (;;) {
+    const value = files.lstatSync(path, {bigint: true});
+    if (!value.isDirectory() || ![0n, BigInt(uid)].includes(value.uid) || (value.mode & 0o022n) !== 0n
+        || path === directory && (value.uid !== BigInt(uid) || (value.mode & 0o7777n) !== 0o700n)) {
+      fail('公开证书目录所有者或权限无效');
+    }
+    inspectAcl(path, path === directory);
+    if (path === directory) identity = value;
+    const parent = dirname(path); if (parent === path) return identity;
+    path = parent;
+  }
+}
+
+// 只读获取本轮公开证书，保持文件身份和TLS检查。
+export function readRuntimeCertificate(directory = runtimeCertificateDirectory(), {files = certificateFiles, inspectAcl = inspectCertificateAcl} = {}) {
+  if (typeof process.geteuid !== 'function' || !fileConstants.O_NOFOLLOW || !fileConstants.O_NONBLOCK) {
+    fail('公开证书文件安全校验不可用');
+  }
+  const uid = process.geteuid(), identity = certificateDirectory(directory, files, inspectAcl, uid);
   const path = join(directory, certificateName);
-  const fd = files.openSync(path, fileConstants.O_RDONLY | fileConstants.O_NOFOLLOW | fileConstants.O_NONBLOCK);
+  let fd;
   try {
-    const stat = files.fstatSync(fd, {bigint: true});
-    if (!stat.isFile() || stat.uid !== BigInt(uid) || (stat.mode & 0o7777n) !== 0o600n ||
-        stat.nlink !== 1n || stat.size < 2n || stat.size > BigInt(maximumRpcBytes)) fail('公开证书文件权限或大小无效');
+    fd = files.openSync(path, fileConstants.O_RDONLY | fileConstants.O_NOFOLLOW | fileConstants.O_NONBLOCK);
+    const before = files.fstatSync(fd, {bigint: true}); certificateFileMetadata(before, uid);
     inspectAcl(path, true);
-    const bytes = Buffer.alloc(Number(stat.size) + 1);
+    const named = files.lstatSync(path, {bigint: true}); certificateFileMetadata(named, uid);
+    if (!sameCertificateFile(before, named)) fail('公开证书打开期间文件已变化');
+    const bytes = Buffer.alloc(Number(before.size) + 1);
     let size = 0;
-    while (size < bytes.length) {
+    for (;;) {
       const count = files.readSync(fd, bytes, size, bytes.length - size, size);
       if (!count) break;
-      size += count;
+      size += count; if (size === bytes.length) fail('公开证书读取期间大小已变化');
     }
-    const current = files.lstatSync(path, {bigint: true});
-    if (size !== Number(stat.size) || ['dev', 'ino', 'mtimeNs', 'ctimeNs'].some(key => current[key] !== stat[key])) fail('公开证书读取期间已变化');
-    const hex = bytes.subarray(0, size).toString('latin1');
-    if (!/^(?:[a-f0-9]{2})+$/u.test(hex)) fail('公开证书不是DER十六进制');
-    const der = Buffer.from(hex, 'hex'), certificate = new X509Certificate(der);
+    const after = files.fstatSync(fd, {bigint: true}), current = files.lstatSync(path, {bigint: true});
+    certificateFileMetadata(after, uid); certificateFileMetadata(current, uid);
+    const parent = certificateDirectory(directory, files, inspectAcl, uid);
+    if (identity.dev !== parent.dev || identity.ino !== parent.ino || size !== Number(before.size)
+        || !sameCertificateFile(before, after) || !sameCertificateFile(before, current)) {
+      fail('公开证书读取期间文件已变化');
+    }
+    inspectAcl(path, true);
+    const text = bytes.subarray(0, size).toString('ascii');
+    if (size % 2 || !/^[0-9a-f]+$/u.test(text)) fail('公开证书必须是完整DER十六进制');
+    // ascii解码不能丢弃高位后把非法字节当作十六进制。
+    if (!Buffer.from(text, 'ascii').equals(bytes.subarray(0, size))) fail('公开证书编码无效');
+    let certificate;
+    const der = Buffer.from(text, 'hex');
+    try { certificate = new X509Certificate(der); } catch { fail('公开证书不是有效X.509'); }
     if (!certificate.raw.equals(der)) fail('公开证书只能包含一张完整X.509');
     return certificate.toString();
-  } finally { files.closeSync(fd); }
+  } finally { if (fd !== undefined) files.closeSync(fd); }
 }
 
 export function runtimeVersion(value) {
@@ -139,10 +189,36 @@ export function readRuntimeWasmVersion(input) {
   if (bytes.subarray(0, 8).equals(compressedPrefix)) {
     bytes = zstdDecompressSync(bytes.subarray(8), {maxOutputLength: maximumWasm});
   }
-  const sections = WebAssembly.Module.customSections(new WebAssembly.Module(bytes), 'runtime_version');
-  if (sections.length !== 1) fail('WASM必须包含唯一Runtime版本段');
-  bytes = Buffer.from(sections[0]);
-  let at = 0;
+  if (!bytes.subarray(0, 8).equals(Buffer.from([0, 97, 115, 109, 1, 0, 0, 0]))) fail('Runtime WASM头无效');
+  let at = 8, section;
+  const leb = limit => {
+    let result = 0, shift = 0, byte;
+    do {
+      if (at >= limit || shift > 28) fail('WASM长度编码无效');
+      byte = bytes[at++];
+      if (shift === 28 && (byte & 0xf0)) fail('WASM长度溢出');
+      result += (byte & 0x7f) * 2 ** shift; shift += 7;
+    } while (byte & 0x80);
+    // WASM允许u32宽度内的LEB128补零；长度、末字节高位和段边界仍严格检查。
+    return result;
+  };
+  while (at < bytes.length) {
+    const id = bytes[at++], size = leb(bytes.length), end = at + size;
+    if (end > bytes.length) fail('WASM段越界');
+    if (id === 0) {
+      const length = leb(end);
+      if (at + length > end) fail('WASM段名越界');
+      const name = new TextDecoder('utf-8', {fatal: true}).decode(bytes.subarray(at, at + length));
+      at += length;
+      if (name === 'runtime_version') {
+        if (section) fail('Runtime版本段重复');
+        section = bytes.subarray(at, end);
+      }
+    }
+    at = end;
+  }
+  if (!section) fail('WASM缺少Runtime版本段');
+  at = 0; bytes = section;
   const take = length => {
     if (!Number.isSafeInteger(length) || length < 0 || at + length > bytes.length) fail('Runtime版本段越界');
     const value = bytes.subarray(at, at + length); at += length; return value;
@@ -177,34 +253,76 @@ export function verifyRuntimeWasm(input, target) {
   return actual;
 }
 
-export async function rpcRequest(endpoint, method, params, {certificate, httpsImpl = httpsRequest} = {}) {
-  const url = new URL(endpoint);
-  if (url.protocol !== 'https:' || url.hostname !== '127.0.0.1' || url.pathname !== '/' ||
-      url.username || url.password || url.hash || url.search || !certificate) fail('Runtime RPC 需要本机回环 HTTPS 和公开证书');
-  const body = JSON.stringify({jsonrpc: '2.0', id: 1, method, params});
+async function readRpcBody(stream) {
+  const parts = []; let size = 0;
+  for await (const part of stream) {
+    size += part.length;
+    if (size > maximumRpcBytes) fail('Runtime链RPC响应过大');
+    parts.push(part);
+  }
+  return Buffer.concat(parts).toString('utf8');
+}
+
+// 本机请求只装载本轮公开证书；不使用全局Agent、代理、客户端私钥或关闭身份校验。
+function requestLocalRuntime(url, body, certificate, requestImpl) {
+  if (url.protocol !== 'https:' || url.hostname !== '127.0.0.1' || url.pathname !== '/' || url.search) {
+    fail('本机公开证书只允许回环HTTPS RPC');
+  }
   return new Promise((accept, reject) => {
-    const request = httpsImpl(url, {method: 'POST', agent: false, ca: certificate,
-      signal: AbortSignal.timeout(15000), headers: {'content-type': 'application/json'}}, async response => {
-      try {
-        if (response.statusCode !== 200) fail('Runtime RPC HTTP 响应无效');
-        const parts = [];
-        let size = 0;
-        for await (const chunk of response) {
-          size += chunk.length;
-          if (size > maximumRpcBytes) fail('Runtime RPC 响应过大');
-          parts.push(chunk);
-        }
-        const value = JSON.parse(Buffer.concat(parts).toString('utf8'));
-        if (value?.jsonrpc !== '2.0' || value.id !== 1 || value.error || !Object.hasOwn(value, 'result')) fail('Runtime RPC 返回错误');
-        accept(value.result);
-      } catch (error) {
-        response.destroy();
-        reject(error);
-      }
+    const request = requestImpl(url, {method: 'POST', agent: false, ca: certificate,
+      rejectUnauthorized: true, signal: AbortSignal.timeout(15000),
+      headers: {'content-type': 'application/json'}}, response => {
+      void (async() => {
+        try {
+          if (response.statusCode !== 200) fail('本机Runtime RPC状态无效');
+          accept(await readRpcBody(response));
+        } catch (error) { response.destroy(); reject(error); }
+      })();
     });
     request.on('error', reject);
     request.end(body);
   });
+}
+
+// 远端HTTPS/WSS仍沿用系统信任；本机使用明确交付的公开证书，失败不重试、不降级。
+export async function rpcRequest(endpoint, method, params, {fetchImpl = fetch, WebSocketType = WebSocket,
+  certificate, httpsImpl = httpsRequest} = {}) {
+  let url;
+  try { url = new URL(endpoint); } catch { fail('缺少有效的Runtime链RPC地址'); }
+  if (!['https:', 'wss:'].includes(url.protocol) || url.username || url.password || url.hash) fail('Runtime RPC只允许可信HTTPS/WSS地址');
+  const request = JSON.stringify({jsonrpc: '2.0', id: 1, method, params});
+  let raw;
+  if (certificate !== undefined) {
+    raw = await requestLocalRuntime(url, request, certificate, httpsImpl);
+  } else if (url.origin === localRpc || url.hostname === '127.0.0.1') {
+    fail('本机Runtime RPC缺少本轮公开证书');
+  } else if (url.protocol === 'https:') {
+    const response = await fetchImpl(url, {method: 'POST', redirect: 'error', credentials: 'omit',
+      headers: {'content-type': 'application/json'}, body: request, signal: AbortSignal.timeout(15000)});
+    if (!response.ok || !response.body) fail('Runtime链RPC读取失败');
+    raw = await readRpcBody(response.body);
+  } else {
+    raw = await new Promise((accept, reject) => {
+      const socket = new WebSocketType(url), timer = setTimeout(() => finish(Error('Runtime链RPC超时')), 15000);
+      let done = false;
+      function finish(error, value) {
+        if (done) return; done = true; clearTimeout(timer);
+        try { socket.close(); } catch { /* 连接失败也不触发重试。 */ }
+        if (error) reject(error); else accept(value);
+      }
+      socket.addEventListener('open', () => socket.send(request));
+      socket.addEventListener('message', event => {
+        if (typeof event.data !== 'string' || Buffer.byteLength(event.data) > maximumRpcBytes) finish(Error('Runtime链RPC响应无效'));
+        else finish(null, event.data);
+      });
+      socket.addEventListener('error', () => finish(Error('Runtime链RPC连接失败')));
+      socket.addEventListener('close', () => finish(Error('Runtime链RPC连接提前关闭')));
+    });
+  }
+  let value;
+  try { value = JSON.parse(raw); } catch { fail('Runtime链RPC不是有效JSON'); }
+  if (value?.jsonrpc !== '2.0' || value.id !== 1 || value.error || !Object.hasOwn(value, 'result')) fail('Runtime链RPC返回错误');
+  return value.result;
 }
 
 export async function fetchRuntimeBase(rpc, expectedGenesis) {
@@ -265,125 +383,157 @@ export function copyRuntimeSource(project, destination, files) {
   }
 }
 
-function sourceVersions(source) {
-  const body = source.match(/pub const VERSION:[\s\S]*?\n\};/u)?.[0];
-  const read = field => version(Number(body?.match(new RegExp(field + ':\\s*([0-9]+)', 'u'))?.[1]));
-  return {specVersion: read('spec_version'), transactionVersion: read('transaction_version')};
-}
-
-async function compileWasm({work, directory, platform, environment, run, target, operation = false, accept}) {
-  const source = join(directory, 'source');
-  const retain = join(work, '.retain-runtime-work');
-  if (existsSync(retain)) fail('Runtime工具退出未确认，保留现场');
-  const env = platformCargoEnvironment(platform, work, environment);
-  env.CARGO_TARGET_DIR = checkWork(resolve(environment.CARGO_TARGET_DIR || env.CARGO_TARGET_DIR));
-  delete env.SKIP_WASM_BUILD;
-  let copied = false;
-  const invoke = async (command, args, cwd = root, options) => {
-    try { return await run(command, args, env, cwd, options); }
-    catch (error) {
-      if (error.retainWork) writeFileSync(retain, 'Runtime工具退出未确认');
-      throw error;
-    }
-  };
-  const cargo = args => invoke(env.CARGO, ['--config', join(source, 'config.toml'), ...args], source);
-  const revision = async () => (await invoke('git', ['rev-parse', 'HEAD'], root, {capture: true})).stdout.trim();
-  const clean = () => invoke('git', ['diff', '--quiet', 'HEAD', '--', 'runtime', 'crates', 'Cargo.toml', 'Cargo.lock', 'config.toml']);
-  try {
-    await checkTools(env, (command, args) => invoke(command, args, root, {capture: true}));
-    const sha = await revision();
-    if (!/^[0-9a-f]{40}$/u.test(sha) || environment.CITIZENCHAIN_SOURCE_SHA && sha !== environment.CITIZENCHAIN_SOURCE_SHA) fail('Runtime源码提交不符');
-    await clean();
-    if (existsSync(source)) fail('Runtime源码现场已存在');
-    const {stdout} = await invoke('git', ['ls-files', '-z'], root, {capture: true});
-    copied = true;
-    copyRuntimeSource(root, source, stdout.split('\0').filter(Boolean));
-    const input = join(source, 'runtime/src/lib.rs'), hook = join(source, 'runtime/build.rs');
-    const original = readFileSync(input, 'utf8');
-    const expected = target ? patchRuntimeVersion(original, target) : original;
-    if (target) writeFileSync(input, expected);
-    writeFileSync(hook, runtimeBuildHook);
-    env.CITIZENCHAIN_SOURCE_ROOT = source;
-    await cargo(['build', '--locked', '--release', '-p', 'runtime', '--no-default-features', '--features', operation ? 'std,operation' : 'std']);
-    const output = join(env.CARGO_TARGET_DIR, 'release/wbuild/runtime');
-    const check = name => {
-      const file = join(output, name);
-      if (!lstatSync(file).isFile()) fail('Runtime产物不是普通文件');
-      verifyRuntimeWasm(readFileSync(file), target ?? sourceVersions(original));
-      return file;
-    };
-    if (readFileSync(input, 'utf8') !== expected || await revision() !== sha) fail('Runtime编译输入已变化');
-    await clean();
-    return await accept({check, cargo, env, hook, source});
-  } finally {
-    if (copied && !existsSync(retain)) rmSync(source, {recursive: true, force: true});
-  }
-}
-
+// 默认节点CI夹具保持当前提交及原版本；显式迁移基线只生成本机验收Wasm。
+// 正式平台、发布及部署仍由原入口负责，不能把本机验收输入当作正式交付产物。
 export async function prepareTestRuntime({platform, work, runtimeBase, environment = process.env, run = runBuildProcess}) {
   const declared = cfg.product.platforms[platform];
   if (!declared || platform === 'wasm' || process.platform !== declared.host || process.arch !== declared.arch) fail('测试Runtime构建宿主不符');
+  const requested = runtimeBase === undefined ? undefined : parseRuntimeBase(runtimeBase).target;
   checkWork(work);
-  const target = runtimeBase === undefined ? undefined : parseRuntimeBase(runtimeBase).target;
-  const directory = join(work, 'runtime');
-  mkdirSync(directory);
+  if (existsSync(join(work, '.retain-runtime-work'))) fail('Runtime工具退出未确认，保留现场');
+  const directory = join(work, 'runtime'), source = join(directory, 'source');
+  const env = platformCargoEnvironment(platform, directory, environment);
+  if (environment.CARGO_TARGET_DIR) env.CARGO_TARGET_DIR = checkWork(resolve(environment.CARGO_TARGET_DIR));
+  delete env.SKIP_WASM_BUILD;
+  mkdirSync(directory); // 本轮唯一现场；存在时失败，不覆盖其它构建。
+  let complete = false, retain = false;
+  const invoke = async (command, args, cwd = root, options) => {
+    try { return await run(command, args, env, cwd, options); }
+    catch (error) {
+      if (error.retainWork) {
+        retain = true;
+        writeFileSync(join(work, '.retain-runtime-work'), '工具退出未确认，保留本轮现场\n');
+      }
+      throw error;
+    }
+  };
   try {
-    return await compileWasm({work, directory, platform, environment, run, target, accept({check}) {
-      const wasm = check('runtime.wasm'), output = join(directory, 'runtime.wasm');
-      copyFileSync(wasm, output);
-      return output;
-    }});
-  } catch (error) {
-    if (!existsSync(join(work, '.retain-runtime-work'))) rmSync(directory, {recursive: true, force: true});
-    throw error;
+    await checkTools(env, (command, args) => invoke(command, args, root, {capture: true}));
+    const revision = (await invoke('git', ['rev-parse', 'HEAD'], root, {capture: true})).stdout.trim();
+    if (!/^[0-9a-f]{40}$/u.test(revision) || environment.CITIZENCHAIN_SOURCE_SHA && revision !== environment.CITIZENCHAIN_SOURCE_SHA) fail('测试Runtime源码提交不符');
+    // Runtime及其第一方依赖必须与提交相同；CI接线和本测试文件本身不影响WASM输入。
+    await invoke('git', ['diff', '--quiet', 'HEAD', '--', 'runtime', 'crates', 'Cargo.toml', 'Cargo.lock', 'config.toml']);
+    const files = (await invoke('git', ['ls-files', '-z'], root, {capture: true})).stdout.split('\0').filter(Boolean);
+    copyRuntimeSource(root, source, files);
+    const original = readFileSync(join(source, 'runtime/src/lib.rs'), 'utf8');
+    const body = original.match(/pub const VERSION:\s*RuntimeVersion\s*=\s*RuntimeVersion\s*\{[\s\S]*?\n\};/gu);
+    if (body?.length !== 1) fail('测试Runtime原版本声明必须唯一');
+    let target = {};
+    for (const [field, name] of [['spec_version', 'specVersion'], ['transaction_version', 'transactionVersion']]) {
+      const values = [...body[0].matchAll(new RegExp('\\b' + field + '\\s*:\\s*([0-9]+)\\s*,', 'gu'))];
+      if (values.length !== 1) fail('测试Runtime原版本字段非法');
+      target[name] = version(Number(values[0][1]));
+    }
+    if (requested) target = requested;
+    const inputSource = requested ? patchRuntimeVersion(original, target) : original;
+    if (requested) writeFileSync(join(source, 'runtime/src/lib.rs'), inputSource);
+    writeFileSync(join(source, 'runtime/build.rs'), runtimeBuildHook);
+    env.CITIZENCHAIN_SOURCE_ROOT = source;
+    await invoke(env.CARGO, ['--config', join(source, 'config.toml'), 'build', '--locked', '--release', '-p', 'runtime', '--no-default-features', '--features', 'std'], source);
+    const input = join(env.CARGO_TARGET_DIR, 'release/wbuild/runtime/runtime.wasm');
+    if (!lstatSync(input).isFile()) fail('测试Runtime产物不是普通文件');
+    const bytes = readFileSync(input);
+    if (!WebAssembly.validate(bytes)) fail('测试Runtime不是有效WASM');
+    verifyRuntimeWasm(bytes, target);
+    if (readFileSync(join(source, 'runtime/src/lib.rs'), 'utf8') !== inputSource) fail('测试Runtime编译输入被改写');
+    if ((await invoke('git', ['rev-parse', 'HEAD'], root, {capture: true})).stdout.trim() !== revision) fail('测试Runtime构建期间提交已变化');
+    await invoke('git', ['diff', '--quiet', 'HEAD', '--', 'runtime', 'crates', 'Cargo.toml', 'Cargo.lock', 'config.toml']);
+    const output = join(directory, 'runtime.wasm');
+    copyFileSync(input, output); // fixture独立于Cargo输出，随后clean不能删除测试输入。
+    complete = true;
+    return output;
+  } finally {
+    if (!retain) {
+      if (existsSync(source)) rmSync(source, {recursive: true, force: true});
+      if (!complete) rmSync(directory, {recursive: true, force: true});
+    }
   }
 }
 
-async function build(action) {
-  if (!['build', 'build-operation'].includes(action)) fail('Runtime入口仅接受build或build-operation');
+async function runtime(action) {
+  const operation = action === 'build-operation';
+  if (action !== 'build' && !operation) fail('Runtime入口仅接受build或build-operation');
   const platform = 'wasm', work = join(root, 'target/build/wasm');
   assertRuntimeWork(work);
-  const {host, arch, files} = cfg.product.platforms[platform];
-  if (process.platform !== host || process.arch !== arch) fail('Runtime构建宿主不符');
-  const environment = process.env;
-  const {target} = parseRuntimeBase(environment.CITIZENCHAIN_RUNTIME_BASE);
-  assertRuntimeTarget(target, environment.CITIZENCHAIN_RELEASE_VERSION, environment.CITIZENCHAIN_RUNTIME_TRANSACTION_VERSION);
-  const artifact = join(work, 'artifact'), lock = join(work, '.runtime-lock');
+  const declared = cfg.product.platforms[platform];
+  if (process.platform !== declared.host || process.arch !== declared.arch) fail('Runtime构建宿主不符');
   mkdirSync(work, {recursive: true});
-  mkdirSync(lock);
+  const lock = join(work, '.runtime-lock');
+  try { mkdirSync(lock); } catch { fail('本轮Runtime任务已占用，禁止并发构建'); }
   try {
-    if (existsSync(artifact)) fail('Runtime产物已存在');
-    await compileWasm({work, directory: work, platform, environment, run: runBuildProcess, target,
-      operation: action === 'build-operation', async accept({check, cargo, env, hook, source}) {
-        const outputs = files.map(check);
-        copyFileSync(join(root, 'runtime/build.rs'), hook);
-        env.WASM_FILE = outputs[files.indexOf('runtime.wasm')];
-        env.SKIP_WASM_BUILD = '1';
-        env.CITIZENCHAIN_SOURCE_ROOT = root;
-        const {version} = JSON.parse(readFileSync(join(source, 'node/tauri.conf.json'), 'utf8'));
-        env.CITIZENCHAIN_RELEASE_VERSION = version;
-        env.TAURI_CONFIG = JSON.stringify({version, build: {beforeBuildCommand: null, frontendDist: join(source, 'node/frontend')}});
-        await cargo(['clean', '--release', '--locked', '-p', 'revive-dev-runtime', '-p', 'substrate-test-runtime', '-p', 'frame-storage-access-test-runtime']);
-        await cargo(['test', '--locked', '--release', '-p', 'node', '--lib', '--features', 'runtime-tests', 'ethereum::tests::', '--', '--test-threads=1']);
-        delete env.SKIP_WASM_BUILD;
-        await cargo(['test', '--locked', '--release', '-p', 'sc-consensus-grandpa', '--lib']);
-        mkdirSync(artifact);
-        for (const [index, name] of files.entries()) copyFileSync(outputs[index], join(artifact, name));
-      }});
-    console.log('完整Runtime产物：' + artifact);
+    if (existsSync(join(work, '.retain-runtime-work'))) fail('Runtime工具退出未确认，保留现场');
+    const env = platformCargoEnvironment(platform, work, process.env);
+    delete env.SKIP_WASM_BUILD;
+    const run = async(command, args, cwd = root, options) => {
+      try { return await runBuildProcess(command, args, env, cwd, options); }
+      catch (error) {
+        if (error.retainWork) writeFileSync(join(work, '.retain-runtime-work'), '工具退出未确认，保留本轮现场\n');
+        throw error;
+      }
+    };
+    await checkTools(env, (command, args) => run(command, args, root, {capture: true}));
+    const cargo = (directory, args) => run(env.CARGO, ['--config', join(directory, 'config.toml'), ...args], directory);
+    const {base, target} = parseRuntimeBase(process.env.CITIZENCHAIN_RUNTIME_BASE);
+    assertRuntimeTarget(target, process.env.CITIZENCHAIN_RELEASE_VERSION, process.env.CITIZENCHAIN_RUNTIME_TRANSACTION_VERSION);
+    const source = join(work, 'source'), artifact = join(work, 'artifact');
+    if (existsSync(artifact) || existsSync(source) || existsSync(join(work, '.retain-runtime-work'))) fail('本轮Runtime现场已存在，禁止覆盖或混用');
+    try {
+      const files = (await run('git', ['ls-files', '-z'], root, {capture: true})).stdout.split('\0').filter(Boolean);
+      copyRuntimeSource(root, source, files);
+      const input = join(source, 'runtime/src/lib.rs');
+      writeFileSync(input, patchRuntimeVersion(readFileSync(input, 'utf8'), target));
+      // SDK需要Cargo构建钩子；其实现只归本文件，仅写入本轮临时源码。
+      // 正式Runtime的build.rs只负责嵌入已有WASM，不启动源码编译。
+      writeFileSync(join(source, 'runtime/build.rs'), runtimeBuildHook);
+      env.CITIZENCHAIN_SOURCE_ROOT = source;
+      await cargo(source, ['build', '--locked', '--release', '-p', 'runtime', '--no-default-features', '--features', operation ? 'std,operation' : 'std']);
+      const filesToPublish = cfg.product.platforms.wasm.files;
+      for (const name of filesToPublish) {
+        const path = join(env.CARGO_TARGET_DIR, 'release/wbuild/runtime', name);
+        if (!lstatSync(path).isFile()) fail('Runtime产物不是普通文件');
+        verifyRuntimeWasm(readFileSync(path), target);
+      }
+      // 整链验收复用本轮WASM；恢复临时副本的嵌入钩子，不再编译第二份产品Runtime。
+      writeFileSync(join(source, 'runtime/build.rs'), readFileSync(join(root, 'runtime/build.rs')));
+      env.WASM_FILE = join(env.CARGO_TARGET_DIR, 'release/wbuild/runtime/runtime.wasm');
+      env.SKIP_WASM_BUILD = '1';
+      env.CITIZENCHAIN_SOURCE_ROOT = root;
+      // 节点应用版本与Runtime整数版本各归所属声明，不能把spec_version作为Tauri版本。
+      env.CITIZENCHAIN_RELEASE_VERSION = JSON.parse(readFileSync(join(source, 'node/tauri.conf.json'), 'utf8')).version;
+      env.TAURI_CONFIG = JSON.stringify({version: env.CITIZENCHAIN_RELEASE_VERSION,
+        build: {beforeBuildCommand: null, frontendDist: join(source, 'node/frontend')}});
+      // SDK跳过构建只补缺失的嵌入文件，清理旧引用后生成None；保留本轮产品WASM。
+      await cargo(source, ['clean', '--release', '--locked', '-p', 'revive-dev-runtime',
+        '-p', 'substrate-test-runtime', '-p', 'frame-storage-access-test-runtime']);
+      await cargo(source, ['test', '--locked', '--release', '-p', 'node', '--lib', '--features', 'runtime-tests',
+        'ethereum::tests::', '--', '--test-threads=1']);
+      // 本地GRANDPA覆盖包保留SDK原验收；仅本专项准备其SDK测试Runtime，不交付到节点包。
+      delete env.SKIP_WASM_BUILD;
+      await cargo(source, ['test', '--locked', '--release', '-p', 'sc-consensus-grandpa', '--lib']);
+      mkdirSync(artifact);
+      for (const name of filesToPublish) copyFileSync(join(env.CARGO_TARGET_DIR, 'release/wbuild/runtime', name), join(artifact, name));
+      process.stdout.write('Runtime候选版本：' + target.specVersion + ' / ' + target.transactionVersion + '\n');
+      process.stdout.write('完整Runtime产物：' + artifact + '\n');
+    } finally {
+      // 只有普通退出可清理；信号/超时不能证明后代工具已停止。
+      if (!existsSync(join(work, '.retain-runtime-work')) && existsSync(source)) rmSync(source, {recursive: true, force: true});
+    }
   } finally {
     if (!existsSync(join(work, '.retain-runtime-work'))) rmSync(lock, {recursive: true, force: true});
   }
 }
 
+// 仅清理本轮WASM现场；工具退出未确认时保留，不创建独立清理入口。
 export function cleanWork(env = process.env) {
   const work = join(root, 'target/build/wasm');
   assertRuntimeWork(work, env);
-  if (env.CITIZENCHAIN_WORK_DIR !== work || ['.runtime-lock', '.retain-runtime-work'].some(name => existsSync(join(work, name)))) fail('Runtime现场正在使用或身份不符');
+  if (resolve(env.CITIZENCHAIN_WORK_DIR || '') !== work) fail('现场不符');
+  if (existsSync(join(work, '.retain-runtime-work'))) fail('Runtime工具退出未确认，保留现场');
   rmSync(work, {recursive: true, force: true});
 }
 
+// 直接执行时只分发 Runtime 构建动作；导入模块不会启动构建。
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv.length !== 3) fail('Runtime只接受一个动作参数');
-  build(process.argv[2]).catch(error => { console.error(error.message); process.exitCode = 1; });
+  runtime(process.argv[2]).catch(error => { process.stderr.write('Runtime构建失败：' + error.message + '\n'); process.exitCode = 1; });
 }

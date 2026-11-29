@@ -32,8 +32,7 @@
     ],
     "types": [
       "react",
-      "react-dom",
-      "node"
+      "react-dom"
     ]
   },
   "include": [

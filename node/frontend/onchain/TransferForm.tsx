@@ -141,8 +141,8 @@ export function TransferForm({ activeWallet, batchEnabled = true, nodeReady = tr
                 value += '\n'; patch(g.id, { addresses: value }); }}/>
         <button type="button" className="scan-icon-btn" title={`扫描第${i + 1}组地址`} disabled={locked} onClick={() => setScan(g.id)}><ScanIcon /></button>
       </div>)}</div></div>
-      {(error || submitError || batchError) && groups.some(g => g.amount || g.addresses) && <div className="error" role="alert">{error ?? submitError ?? batchError}</div>}
       <div className="transfer-form-summary batch-transfer-summary">转账数量：{count} 笔｜转账金额：{formatFen(batchQuote?.amount ?? 0n)} 元｜预计手续费：{formatFen(batchQuote?.fee ?? 0n)} 元｜合计：{formatFen(batchQuote?.total ?? 0n)} 元</div>
+      {(error || submitError || batchError) && groups.some(g => g.amount || g.addresses) && <div className="error" role="alert">{error ?? submitError ?? batchError}</div>}
       <footer className="batch-transfer-footer">
         <div className="batch-transfer-mode" role="group" aria-label="交易模式" aria-disabled={locked}><span className="batch-transfer-mode-title">交易模式</span><div className="batch-transfer-options"><label><input type="radio" name="batch-mode" disabled={locked} checked={mode === 'batch_all'} onChange={() => setMode('batch_all')}/>整批成功</label><label><input type="radio" name="batch-mode" disabled={locked} checked={mode === 'force_batch'} onChange={() => setMode('force_batch')}/>逐笔成功</label><MetricHelp title="交易模式说明" items={[
           '整批成功是指本批所有交易要么全部成功，有一笔失败则全部失败；',

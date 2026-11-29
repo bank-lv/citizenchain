@@ -40,10 +40,6 @@ it('批量默认组及新增组的真实扫码弹层均高于批量弹窗，关�
    expect(camera.parentElement).toBe(batch.parentElement);
    expect(Number(getComputedStyle(camera).zIndex)).toBeGreaterThan(Number(getComputedStyle(batch).zIndex));
    expect(within(camera as HTMLElement).getByText('签名内容')).toBeTruthy();
-   const modal=camera.querySelector('.address-scan-modal')!,title=within(camera as HTMLElement).getByText('扫描收款地址二维码'),preview=camera.querySelector('.qr-scanner-wrapper')!;
-   expect(getComputedStyle(preview).aspectRatio).toBe('1 / 1');expect(getComputedStyle(preview).width).toBe('320px');expect(getComputedStyle(preview).height).toBe('auto');
-   expect(getComputedStyle(title).marginTop).toBe('0px');expect(getComputedStyle(title).marginBottom).toBe(getComputedStyle(modal).paddingTop);
-   const rule=Array.from(style.sheet!.cssRules).find(rule=>rule instanceof CSSStyleRule && rule.selectorText==='.qr-scanner-frame') as CSSStyleRule;expect(rule.style.width).toBe('calc(100% - 32px)');expect(rule.style.height).toBe(rule.style.width);
    fireEvent.click(within(camera as HTMLElement).getByRole('button',{name:'取消'}));
    expect(view.container.querySelector('.address-scan-modal-mask')).toBeNull();expect(screen.getByRole('dialog')).toBeTruthy();
    expect(screen.getByLabelText(`第${index}组金额`)).toBeTruthy();

@@ -4,27 +4,25 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./image": "./src/scanner.ts"
+    ".": "./src/index.ts"
   },
   "types": "./src/index.ts",
   "files": [
-    "src",
-    "assets"
+    "src"
   ],
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "vitest run --config ../../node/frontend/tests/vitest.ts"
+    "test": "node --input-type=module -e \"await (await import('../../scripts/build.mjs')).testQr()\""
   },
   "dependencies": {
-    "qrcode.react": "4.2.0"
+    "qrcode.react": "4.2.0",
+    "jsqr": "1.4.0"
   },
   "peerDependencies": {
     "react": "19.2.4"
   },
   "devDependencies": {
     "@testing-library/react": "16.3.2",
-    "@types/node": "25.9.5",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "jsdom": "26.1.0",
@@ -35,10 +33,5 @@
   },
   "engines": {
     "node": "25.2.1"
-  },
-  "peerDependenciesMeta": {
-    "react": {
-      "optional": true
-    }
   }
 }

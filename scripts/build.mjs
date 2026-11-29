@@ -1,11 +1,12 @@
-// 编译节点并通过塔塔安装器或平台工作流交付。
+// 准备节点平台工程和资源，编译桌面或服务器节点并装配交付包。
 
 import {createSecureContext} from 'node:tls';
-import {spawnSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
 import {chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {basename, dirname, isAbsolute, join, relative, resolve, sep, delimiter} from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+import {createRequire} from 'node:module';
 import {product} from './config.mjs';
 
 export function developmentTLS(certificate, privateKey) {
@@ -42,6 +43,46 @@ function buildVersion(value) {
       || value.split('.').some(part => BigInt(part) >= 2n ** 64n)) fail('编译版本必须是规范X.Y.Z');
   return value;
 }
+// 本机安装沿用本平台最新成功正式版，不计算新版本，不读取Actions Artifact。
+// GitHub请求和版本计算不在控制台实现，也不借用Cargo内部包元数据。
+export async function latestReleaseVersion(platform, {read} = {}) {
+  const declared = product.platforms[platform];
+  if (!declared || platform === 'wasm') fail('没有对应的节点平台');
+  const env = {...process.env, PATH:[process.env.PATH, ...(process.platform==='darwin'?['/opt/homebrew/bin','/usr/local/bin']:[])].filter(Boolean).join(delimiter),
+    GH_HOST:'github.com',GH_PROMPT_DISABLED:'1',GH_NO_UPDATE_NOTIFIER:'1',GH_DEBUG:''};
+  read ??= path => JSON.parse(execFileSync('gh',['api','repos/'+product.repository+'/'+path],
+    {env,encoding:'utf8',timeout:30000,maxBuffer:16*1024*1024}));
+  const releases = [];
+  for (let page = 1;; page++) {
+    const rows = await read('releases?per_page=100&page=' + page);
+    if (!Array.isArray(rows)) fail('正式Release列表无效');
+    releases.push(...rows);
+    if (rows.length < 100) break;
+  }
+  const prefix = product.title + '·' + declared.name + '·v';
+  const candidates = releases.filter(row => row.draft === false && row.prerelease === false
+    && typeof row.tag_name === 'string' && row.tag_name.startsWith(prefix))
+    .sort((a, b) => String(b.published_at).localeCompare(String(a.published_at)) || b.id - a.id);
+  for (const release of candidates) {
+    const records = String(release.body || '').split('\n')
+      .filter(line => line.startsWith('<!-- automation:') && line.endsWith(' -->'));
+    if (records.length !== 1) continue;
+    const proof = JSON.parse(records[0].slice('<!-- automation:'.length, -' -->'.length));
+    if (proof.repository !== product.repository || proof.product_id !== product.id || proof.platform !== platform) continue;
+    const version = buildVersion(proof.version);
+    if (proof.schema !== 1 || proof.workflow !== '.github/workflows/' + declared.workflow
+      || release.tag_name !== prefix + version || proof.tag !== release.tag_name
+      || !Number.isSafeInteger(proof.run_id) || proof.run_id <= 0) fail('本平台正式版本记录无效');
+    const run = await read('actions/runs/' + proof.run_id);
+    if (run.status !== 'completed' || run.conclusion !== 'success') continue;
+    if (run.path !== proof.workflow || run.head_branch !== 'main' || run.event !== 'workflow_dispatch'
+      || run.head_sha !== proof.source_sha || run.run_attempt !== proof.run_attempt) fail('本平台正式版本与成功Run不符');
+    return version;
+  }
+  // 没有成功正式版时使用既有初始版本；不是Cargo版本回退。
+  return buildVersion(JSON.parse(readFileSync(join(root, 'node/tauri.conf.json'), 'utf8')).version);
+}
+
 export function assertBuildWork(work, platform) {
   if (!product.platforms[platform] || work !== join(root, 'target/build', platform)) fail('编译平台或输出目录无效');
   return checkWork(work);
@@ -81,14 +122,14 @@ export function nodeTools(node = process.execPath) {
 export function npmCLI(node = process.execPath) { return nodeTools(node).npm; }
 
 // 浏览器与原生使用同一协议源码；WASM只在本轮独立现场构建，读取后立即清理。
-export async function qrWasmDefinition(environment = process.env) {
+export async function qrWasmDefinition() {
   const parent = join(root, 'target/build'); mkdirSync(parent, {recursive: true});
   const work = mkdtempSync(join(parent, 'qr-'));
   try {
-    await runBuildProcess(environment.CARGO || join(homedir(), '.cargo/bin/cargo'), [
+    await runBuildProcess(process.env.CARGO || join(homedir(), '.cargo/bin/cargo'), [
       'build', '--locked', '--manifest-path', join(root, 'crates/protocol/Cargo.toml'),
       '--no-default-features', '--features', 'wasm', '--target', 'wasm32-unknown-unknown', '--lib', '--release',
-    ], {...environment, CARGO_TARGET_DIR: work}, root);
+    ], {...process.env, CARGO_TARGET_DIR: work}, root);
     const bytes = readFileSync(join(work, 'wasm32-unknown-unknown/release/qr_protocol.wasm'));
     if (!bytes.subarray(0, 8).equals(Buffer.from([0,97,115,109,1,0,0,0]))) fail('二维码WASM无效');
     return JSON.stringify(bytes.toString('base64'));
@@ -102,6 +143,18 @@ export function qrNoticePlugin() {
   }};
 }
 
+// 共享扫码包的正式测试入口，交付本仓真实WASM，不以JS假组帧器替代Rust。
+export async function testQr() {
+  const folder=join(root,'crates/scanner'),require=createRequire(join(folder,'package.json'));
+  const {startVitest}=await import(pathToFileURL(require.resolve('vitest/node')).href);
+  const context=await startVitest('test',[],{root:folder,config:false,run:true,watch:false,
+    environment:'jsdom',include:['tests/**/*.test.ts','tests/**/*.test.tsx'],
+    poolOptions:{forks:{execArgv:['--no-experimental-webstorage']}}},
+    {define:{__CITIZEN_QR_WASM__:await qrWasmDefinition()},esbuild:{jsx:'automatic'},resolve:{dedupe:['react','react-dom']}});
+  if(!context)fail('共享扫码测试未启动');
+  try{if(context.state.getUnhandledErrors().length||context.state.getFiles().some(file=>file.result?.state==='fail'))throw Error('共享扫码测试失败');}
+  finally{await context.close();}
+}
 export function platformCargoEnvironment(platform, work, environment) {
   const env = {...environment, NODE: environment.NODE || process.execPath, CARGO: environment.CARGO || 'cargo', CARGO_INCREMENTAL: '1',
     CARGO_TARGET_DIR: join(work, 'cargo-target'), CITIZENCHAIN_SOURCE_ROOT: root, CITIZENCHAIN_WORK_DIR: work,
@@ -205,28 +258,29 @@ export async function preparePostgres(work, environment, {run = runBuildProcess,
     return cache;
   } finally { if (scratch) rmSync(scratch, {recursive: true, force: true}); rmSync(lock, {recursive: true}); }
 }
-async function machO(file, invoke) {
-  const bytes = readFileSync(file);
-  if (bytes.length < 4 || ![0xfeedfacf, 0xcffaedfe, 0xcafebabe, 0xbebafeca].includes(bytes.readUInt32LE())) return;
-  const id = (await invoke('/usr/bin/otool', ['-D', file])).stdout.trim().split('\n')[1];
-  const links = (await invoke('/usr/bin/otool', ['-L', file])).stdout.split('\n').slice(1)
-    .flatMap(line => /^\s+(.+?) \(compatibility version /u.exec(line)?.slice(1) || [])
-    .filter(link => link !== id);
-  return {id, links, bytes};
-}
-
 async function relocatePostgresLibraries(distribution, invoke) {
-  for (const file of walk(distribution)) {
-    const binary = await machO(file, invoke);
-    if (!binary) continue;
-    const links = binary.links.filter(path => inside(distribution, path) && isAbsolute(path));
-    for (const path of links) {
-      if (!existsSync(path) || !inside(distribution, realpathSync(path))) fail('PostgreSQL内部动态库缺失或越界');
-      await invoke('/usr/bin/install_name_tool', ['-change', path, '@loader_path/' + relative(dirname(file), path), file]);
+  const files = directory => readdirSync(directory, {withFileTypes: true}).flatMap(entry => {
+    const file = join(directory, entry.name);
+    return entry.isDirectory() ? files(file) : entry.isFile() ? [file] : [];
+  });
+  for (const file of files(distribution)) {
+    const bytes = readFileSync(file);
+    if (bytes.length < 4 || ![0xfeedfacf, 0xcffaedfe, 0xcafebabe, 0xbebafeca].includes(bytes.readUInt32LE(0))) continue;
+    const ownId = (await invoke('/usr/bin/otool', ['-D', file])).stdout.trim().split('\n')[1];
+    const links = (await invoke('/usr/bin/otool', ['-L', file])).stdout.split('\n').slice(1);
+    let changed = false;
+    for (const line of links) {
+      const dependency = /^\s+(.+?) \(compatibility version /u.exec(line)?.[1];
+      if (!dependency || dependency === ownId || !dependency.startsWith(distribution + sep)) continue;
+      if (!existsSync(dependency) || !inside(distribution, realpathSync(dependency))) fail('PostgreSQL内部动态库缺失或越界');
+      await invoke('/usr/bin/install_name_tool', ['-change', dependency, '@loader_path/' + relative(dirname(file), dependency), file]);
+      changed = true;
     }
-    const changeId = binary.id?.startsWith(distribution + sep);
-    if (changeId) await invoke('/usr/bin/install_name_tool', ['-id', '@loader_path/' + basename(file), file]);
-    if (changeId || links.length) await invoke('/usr/bin/codesign', ['--force', '--sign', '-', file]);
+    if (ownId?.startsWith(distribution + sep)) {
+      await invoke('/usr/bin/install_name_tool', ['-id', '@loader_path/' + basename(file), file]);
+      changed = true;
+    }
+    if (changed) await invoke('/usr/bin/codesign', ['--force', '--sign', '-', file]);
   }
 }
 function walk(path) {
@@ -249,17 +303,20 @@ export async function macLibraries(resources, executable, env) {
     const file = queue.shift();
     if (processed.has(file)) continue;
     processed.add(file);
-    const binary = await machO(file, (command, args) => runBuildProcess(command, args, env, root, {capture: true}));
-    if (!binary) continue;
-    const {id: ownId, links, bytes} = binary;
+    const bytes = readFileSync(file);
+    if (bytes.length < 4 || ![0xfeedfacf, 0xcffaedfe, 0xcafebabe, 0xbebafeca].includes(bytes.readUInt32LE(0))) continue;
+    // 活动模块会整体搬出App；它的非系统依赖必须留在同一模块目录内。
     const module = inside(modules, file) ? join(modules, relative(modules, file).split(sep)[0]) : undefined;
     const library = module ? join(module, 'lib') : shared;
     mkdirSync(library, {recursive: true});
     if (inside(library, file)) originals.set(file, bytes);
     if (file !== executable) binaries.push(file);
+    const ownId = (await runBuildProcess('/usr/bin/otool', ['-D', file], env, root, {capture: true})).stdout.trim().split('\n')[1];
     if (!originalIds.has(file)) originalIds.set(file, ownId);
-    for (const dependency of links) {
-      if (dependency.startsWith('/usr/lib/') || dependency.startsWith('/System/Library/')) continue;
+    const links = (await runBuildProcess('/usr/bin/otool', ['-L', file], env, root, {capture: true})).stdout.split('\n').slice(1);
+    for (const line of links) {
+      const dependency = /^\s+(.+?) \(compatibility version /u.exec(line)?.[1];
+      if (!dependency || dependency === ownId || dependency.startsWith('/usr/lib/') || dependency.startsWith('/System/Library/')) continue;
       let source = dependency;
       if (dependency.startsWith('@loader_path/')) {
         const resolved = resolve(dirname(file), dependency.slice(13));
@@ -400,155 +457,177 @@ async function macInstallerBundle(app, artifact, version, run, sign, team) {
   return installer;
 }
 
-async function stageResources({platform, work, local, env, run}) {
-  const {buildPreparedOnChina} = await import('./onchina.mjs');
-  const modules = await buildPreparedOnChina({project: root, platform, work, environment: env, prepareDependencies: local});
-  const resources = join(work, 'resources'), host = join(resources, 'onchina-bin');
-  mkdirSync(host, {recursive: true});
-  copyFileSync(join(root, 'crates/protocol/NOTICE'), join(resources, 'NOTICE'));
-  copyFileSync(modules.host, join(host, basename(modules.host)));
-  cpSync(modules.modules, join(host, 'modules'), {recursive: true});
-  cpSync(modules.frontend, join(resources, 'onchina-frontend/dist'), {recursive: true});
-  const windows = platform === 'windows', linux = platform.startsWith('linux-');
-  const pg = join(resources, 'postgres', linux ? 'linux' : platform);
-  const source = env.CITIZENCHAIN_PG_DIST, executable = name => windows ? name + '.exe' : name;
-  if (!isAbsolute(source || '') || postgresVersion((await run(join(source, 'bin', executable('postgres')), ['--version'], {capture: true})).stdout) !== product.tools.postgres) fail('缺少正确版本的 PostgreSQL');
-  stagePostgresResources(source, pg);
-  for (const name of ['COPYRIGHT', 'LICENSE', 'license.txt']) {
-    if (existsSync(join(source, name))) copyFileSync(join(source, name), join(pg, name));
-  }
-  if (windows) stageWindowsOpenSsl(resources, env, [resources, host, join(pg, 'bin')]);
-  else for (const file of walk(resources)) chmodSync(file, lstatSync(file).mode & 0o111 ? 0o755 : 0o644);
-  if (linux) {
-    await stageLinuxInstaller(resources, run);
-    for (const file of walk(pg)) {
-      if (readFileSync(file).subarray(0, 4).equals(Buffer.from([127, 69, 76, 70]))) {
-        await run('patchelf', ['--set-rpath', '$ORIGIN:$ORIGIN/..:$ORIGIN/../lib', file], {capture: true});
-      }
-    }
-  }
-  return {resources, pg, executable, modules: readdirSync(modules.modules)};
-}
-
-export async function buildPlatform(platform, {work = join(root, 'target/build', platform), local = false, environment = process.env, consume} = {}) {
+export async function buildPlatform(platform,{work=join(root,'target/build',platform),local=false,consume}={}) {
+  if (platform === 'wasm') fail('Runtime请使用 scripts/runtime.mjs build');
   const declared = product.platforms[platform];
-  if (!declared || platform === 'wasm' || process.platform !== declared.host || process.arch !== declared.arch) fail('必须在声明对应的原生平台编译');
-  if (local) checkWork(work); else assertBuildWork(work, platform);
+  if(local)checkWork(work);else assertBuildWork(work, platform);
+  if (process.platform !== declared.host || process.arch !== declared.arch) fail('必须在声明对应的原生 Runner 编译');
   mkdirSync(work, {recursive: true});
-  const artifact = join(work, 'artifact');
-  mkdirSync(artifact);
-  const env = platformCargoEnvironment(platform, work, environment);
-  const version = buildVersion(env.CITIZENCHAIN_RELEASE_VERSION);
+  const version = buildVersion(process.env.CITIZENCHAIN_RELEASE_VERSION);
+  const env = platformCargoEnvironment(platform, work, process.env);
   env.TAURI_CONFIG = JSON.stringify({...JSON.parse(env.TAURI_CONFIG || '{}'), version});
   const run = (command, args, options) => runBuildProcess(command, args, env, root, options);
   await checkTools(env, (command, args) => run(command, args, {capture: true}));
-  const {resources, pg, executable, modules} = await stageResources({platform, work, local, env, run});
+  const artifact = join(work, 'artifact');
+  mkdirSync(artifact);
+  const {buildPreparedOnChina} = await import('./onchina.mjs');
+  const onchina = await buildPreparedOnChina({project: root, platform, work, environment: env, prepareDependencies: local});
+  const resources = join(work, 'resources'), pgOs = platform === 'macos' ? 'macos' : platform === 'windows' ? 'windows' : 'linux';
+  mkdirSync(join(resources, 'onchina-bin'), {recursive: true});
+  copyFileSync(join(root,'crates/protocol/NOTICE'),join(resources,'NOTICE'));
+  copyFileSync(onchina.host, join(resources, 'onchina-bin', basename(onchina.host)));
+  cpSync(onchina.modules, join(resources, 'onchina-bin/modules'), {recursive: true});
+  cpSync(onchina.frontend, join(resources, 'onchina-frontend/dist'), {recursive: true});
+  const pg = process.env.CITIZENCHAIN_PG_DIST;
+  if (!isAbsolute(pg || '')) fail('缺少完整 PostgreSQL 原件');
+  if (postgresVersion((await run(join(pg, 'bin', platform === 'windows' ? 'postgres.exe' : 'postgres'), ['--version'], {capture: true})).stdout) !== product.tools.postgres) fail('PostgreSQL 版本不符');
+  stagePostgresResources(pg, join(resources, 'postgres', pgOs));
+  for(const name of ['COPYRIGHT','LICENSE','license.txt'])if(existsSync(join(pg,name)))copyFileSync(join(pg,name),join(resources,'postgres',pgOs,name));
+  if (platform === 'windows') stageWindowsOpenSsl(resources, env, [resources, join(resources, 'onchina-bin'), join(resources,'postgres/windows/bin')]);
+  else for (const file of walk(resources)) chmodSync(file, lstatSync(file).mode & 0o111 ? 0o755 : 0o644);
   env.CITIZENCHAIN_FRONTEND_DIST = join(work, 'node-frontend');
-  const frontend = join(root, 'node/frontend');
-  await runBuildProcess(env.NODE, [npmCLI(env.NODE), 'run', 'build'], env, frontend);
+  await runBuildProcess(env.NODE, [npmCLI(env.NODE), 'run', 'build'], env, join(root, 'node/frontend'));
   const config = {version, build: {beforeBuildCommand: null, frontendDist: env.CITIZENCHAIN_FRONTEND_DIST},
     bundle: {resources: {[resources + sep]: '', [join(root, 'icons') + sep]: 'icons/', [join(root, 'onchina/platform/codes/china.sqlite')]: 'china.sqlite'}}};
-  if (platform === 'windows') Object.assign(config, {productName: product.title, mainBinaryName: 'citizenchain'});
-  const mac = platform === 'macos', team = mac ? await macSigningTeam(run) : undefined;
-  const signingEnv = {...env, ...Object.fromEntries(Object.entries(environment).filter(([key]) => key.startsWith('APPLE_')))};
-  if (mac && !local) {
-    const {APPLE_PROFILE_BASE64, APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID} = signingEnv;
-    if (!APPLE_PROFILE_BASE64 || !APPLE_SIGNING_IDENTITY || !APPLE_ID || !APPLE_PASSWORD || APPLE_TEAM_ID !== team) fail('缺少匹配的 macOS 签名、公证输入');
+  if (platform === 'windows') {
+    config.productName = product.title;
+    config.mainBinaryName = 'citizenchain';
+  }
+  if (platform.startsWith('linux-')) await stageLinuxInstaller(resources, run);
+  const formalMac = platform === 'macos' && !local;
+  const team = platform === 'macos' ? await macSigningTeam(run) : undefined;
+  if (formalMac) {
+    if (!process.env.APPLE_PROFILE_BASE64 || !process.env.APPLE_SIGNING_IDENTITY || !process.env.APPLE_ID || !process.env.APPLE_PASSWORD || !process.env.APPLE_TEAM_ID) fail('缺少 macOS 正式签名、公证输入');
+    if (process.env.APPLE_TEAM_ID !== team) fail('macOS 正式签名团队与公民链声明不符');
     const profile = join(work, 'embedded.provisionprofile');
-    writeFileSync(profile, Buffer.from(APPLE_PROFILE_BASE64, 'base64'), {mode: 0o600, flag: 'wx'});
-    config.bundle.macOS = {files: {'embedded.provisionprofile': profile}, hardenedRuntime: true, signingIdentity: APPLE_SIGNING_IDENTITY};
+    writeFileSync(profile, Buffer.from(process.env.APPLE_PROFILE_BASE64, 'base64'), {mode: 0o600, flag: 'wx'});
+    config.bundle.macOS = {files: {'embedded.provisionprofile': profile}, hardenedRuntime: true, signingIdentity: process.env.APPLE_SIGNING_IDENTITY};
   }
-  const tauri = (args, toolEnv = env) => runBuildProcess(env.NODE,
-    [join(frontend, 'node_modules/@tauri-apps/cli/tauri.js'), ...args, '--config', JSON.stringify(config), '--ci',
-      ...(args[0] === 'build' ? ['--', '--locked', '--config', join(root, 'config.toml')] : [])], toolEnv, join(root, 'node'), {diagnostics: local});
-  await tauri(['build', '--no-bundle']);
-  let signing;
-  if (mac) {
-    const files = await macLibraries(resources, join(env.CARGO_TARGET_DIR, 'release/citizenchain'), env);
-    files.push(await stageMacInstaller(resources, version, run, team));
-    signing = appleSigning(files, resources);
-    if (local) {
-      await signLocalResources(files, env);
-      config.bundle.macOS = {hardenedRuntime: true, signingIdentity: null};
-    } else {
-      await signResources(files, work, signingEnv);
-      rmSync(join(env.CARGO_TARGET_DIR, 'release/incremental'), {recursive: true, force: true});
-    }
+  const tauri = join(root, 'node/frontend/node_modules/@tauri-apps/cli/tauri.js');
+  await runBuildProcess(env.NODE, [tauri, 'build', '--config', JSON.stringify(config), '--no-bundle', '--ci', '--', '--locked', '--config', join(root, 'config.toml')], env, join(root, 'node'), {diagnostics: local});
+  let targets = [];
+  const signing = {...env, ...Object.fromEntries(Object.entries(process.env).filter(([key]) => key.startsWith('APPLE_')))};
+  if (platform === 'macos') {
+    const binaries = await macLibraries(resources, join(env.CARGO_TARGET_DIR, 'release/citizenchain'), env);
+    const helper = await stageMacInstaller(resources, version, run, team);
+    const signable = [...binaries, helper];
+    targets = appleSigning(signable, resources);
+    if (local) await signLocalResources(signable, env);
+    else await signResources(signable, work, signing);
   }
-  const probe = join(work, 'pg-probe');
-  await runBuildProcess(join(pg, 'bin', executable('initdb')),
-    ['-D', probe, '-U', 'citizenchain', '--auth-local=trust', '--auth-host=trust', '--encoding=UTF8', '--no-locale'],
-    {...env, LC_ALL: 'C', LANG: 'C'}, root);
-  for (const file of ['PG_VERSION', 'postgresql.conf']) if (!lstatSync(join(probe, file)).isFile()) fail('PostgreSQL初始化产物缺失');
-  await tauri(['bundle', '--bundles', declared.bundle], mac && !local ? signingEnv : env);
-  const bundle = oneBundle(join(env.CARGO_TARGET_DIR, 'release/bundle', mac ? 'macos' : declared.bundle), declared.extension);
-  if (local) return consume({schema: 1, product_id: product.id, platform, work, artifact: bundle, tools: {}, signing});
-  if (mac) {
-    await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', bundle]);
-    const {stderr} = await run('/usr/bin/codesign', ['-dv', '--verbose=4', bundle], {capture: true});
-    if (!stderr.includes('Authority=' + signingEnv.APPLE_SIGNING_IDENTITY) || !stderr.includes('TeamIdentifier=' + team) || !/^Timestamp=/mu.test(stderr)) fail('App 签名身份、团队或时间戳不符');
-    await run('/usr/bin/xcrun', ['stapler', 'validate', bundle]);
-    await macInstallerBundle(bundle, artifact, version, run, file => signResources([file], work, signingEnv), team);
-  } else {
-    if (platform.startsWith('linux-')) {
-      const architecture = (await run('dpkg-deb', ['--field', bundle, 'Architecture'], {capture: true})).stdout.trim();
-      if (architecture !== (platform === 'linux-arm' ? 'arm64' : 'amd64')) fail('DEB 架构不符');
-      const installed = join(work, 'installed');
-      await run('dpkg-deb', ['--extract', bundle, installed]);
-      const files = ['onchina-bin/onchina', 'onchina-frontend/dist/index.html', 'postgres/linux/bin/initdb', 'postgres/linux/bin/postgres', 'china.sqlite'];
-      for (const id of modules) for (const file of ['onchina-' + id, 'frontend/module.js', 'frontend/module.css']) files.push(join('onchina-bin/modules', id, file));
-      for (const file of files) if (!lstatSync(join(installed, 'usr/lib/citizenchain', file)).isFile()) fail('DEB 运行资源缺失：' + file);
-    }
-    const info = lstatSync(bundle);
-    if (!info.isFile() || !info.size) fail('安装包为空或不是普通文件');
-    copyFileSync(bundle, join(artifact, declared.output));
+  if (platform.startsWith('linux-')) for (const file of walk(join(resources, 'postgres/linux'))) {
+    if (readFileSync(file).subarray(0, 4).equals(Buffer.from([127, 69, 76, 70]))) await run('patchelf', ['--set-rpath', '$ORIGIN:$ORIGIN/..:$ORIGIN/../lib', file], {capture: true});
   }
-  console.log('完整编译产物：' + artifact);
+  // 两种交付都在最终资源改写及签名后实测初始化，禁止本机分支跳过验收。
+  await runBuildProcess(join(resources, 'postgres', pgOs, 'bin', platform === 'windows' ? 'initdb.exe' : 'initdb'), ['-D', join(work, 'pg-probe'), '-U', 'citizenchain', '--auth-local=trust', '--auth-host=trust', '--encoding=UTF8', '--no-locale'], {...env, LC_ALL: 'C', LANG: 'C'}, root);
+  for (const name of ['PG_VERSION', 'postgresql.conf']) if (!lstatSync(join(work, 'pg-probe', name)).isFile()) fail('PostgreSQL初始化产物缺失');
+  if (local) {
+    if (platform !== 'macos') fail('当前本机编译只支持macOS');
+    config.bundle.macOS = {hardenedRuntime: true, signingIdentity: null};
+  } else if (formalMac) {
+    // 正式打包前只清理本轮可再生增量文件。
+    rmSync(join(env.CARGO_TARGET_DIR, 'release/incremental'), {recursive: true, force: true});
+  }
+  const bundles = platform === 'macos' ? 'app' : declared.bundle;
+  const bundleArgs = [tauri, 'bundle', '--config', JSON.stringify(config), '--bundles', bundles, '--ci'];
+  if (formalMac) bundleArgs.push('--verbose');
+  await runBuildProcess(env.NODE, bundleArgs, formalMac ? signing : env, join(root, 'node'));
+  const app = local || formalMac ? oneBundle(join(env.CARGO_TARGET_DIR, 'release/bundle/macos'), '.app') : undefined;
+  if (local) {
+    await consume({schema: 1, product_id: product.id, platform, work, artifact: app, tools: {}, signing: targets});
+    return;
+  }
+  if (formalMac) {
+    await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', app]);
+    const identity = (await run('/usr/bin/codesign', ['-dv', '--verbose=4', app], {capture: true})).stderr;
+    if (!identity.includes('Authority=' + process.env.APPLE_SIGNING_IDENTITY) || !identity.includes('TeamIdentifier=' + process.env.APPLE_TEAM_ID) || !/^Timestamp=/mu.test(identity)) fail('App 签名身份、团队或时间戳不符');
+    await run('/usr/bin/xcrun', ['stapler', 'validate', app]);
+    await macInstallerBundle(app, artifact, version, run, installer => signResources([installer], work, signing), team);
+    process.stdout.write('完整编译产物：' + artifact + '\n');
+    return;
+  }
+  const installer = oneBundle(join(env.CARGO_TARGET_DIR, 'release/bundle', declared.bundle), declared.extension);
+  if (platform.startsWith('linux-')) {
+    const architecture = platform === 'linux-arm' ? 'arm64' : 'amd64';
+    if ((await run('dpkg-deb', ['--field', installer, 'Architecture'], {capture: true})).stdout.trim() !== architecture) fail('DEB 架构不符');
+    const installed = join(work, 'installed');
+    await run('dpkg-deb', ['--extract', installer, installed]);
+    for (const name of ['onchina-bin/onchina', 'onchina-frontend/dist/index.html', 'postgres/linux/bin/initdb', 'postgres/linux/bin/postgres', 'china.sqlite']) if (!lstatSync(join(installed, 'usr/lib/citizenchain', name)).isFile()) fail('DEB 缺少完整运行资源');
+  }
+  if(platform.startsWith('linux-'))for(const id of readdirSync(onchina.modules))for(const name of ['onchina-'+id,'frontend/module.js','frontend/module.css'])if(!lstatSync(join(work,'installed/usr/lib/citizenchain/onchina-bin/modules',id,name)).isFile())fail('DEB模块完整产物缺失');
+  const info = lstatSync(installer);
+  if (!info.isFile() || info.size === 0) fail('正式产物不是非空普通文件');
+  copyFileSync(installer, join(artifact, declared.output));
+  process.stdout.write('完整编译产物：' + artifact + '\n');
+}
+// 本机编译复用同一编译实现，并向安装器交付本轮产物。
+async function exportMacPackage(receipt, version, run) {
+  const plist = join(root, 'node/Entitlements.plist');
+  const team = await macSigningTeam(run);
+  const identities = (await run('/usr/bin/security', ['find-identity', '-v', '-p', 'codesigning'], {capture: true})).stdout;
+  const matches = [...identities.matchAll(/([A-F0-9]{40}) "Developer ID Application: [^"\r\n]+ \(([A-Z0-9]{10})\)"/gu)]
+    .filter(match => match[2] === team);
+  if (matches.length !== 1) fail('缺少唯一匹配的本机 Developer ID 签名身份');
+  const installed = '/Applications/citizenchain.app';
+  const requirement = '=anchor apple generic and identifier "macOS.citizenappchain" and certificate leaf[subject.OU] = "' + team + '"';
+  const profile = process.env.CITIZENCHAIN_MACOS_PROFILE || join(installed, 'Contents/embedded.provisionprofile');
+  if (!process.env.CITIZENCHAIN_MACOS_PROFILE) {
+    await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', '-R', requirement, installed]);
+  }
+  if (!isAbsolute(profile) || !lstatSync(profile).isFile()) fail('缺少本机公民链签名描述文件');
+  copyFileSync(profile, join(receipt.artifact, 'Contents/embedded.provisionprofile'));
+  const sign = (path, entitlements) => run('/usr/bin/codesign', [
+    '--force', '--timestamp', '--options', 'runtime', '--sign', matches[0][1],
+    ...(entitlements ? ['--entitlements', entitlements] : []), path,
+  ], {diagnostics: true});
+  for (const item of receipt.signing) await sign(join(receipt.artifact, item.path), item.entitlements);
+  await run('/usr/bin/codesign', ['--verify', '--deep', '--strict', '-R', requirement, receipt.artifact]);
+  const installer = await macInstallerBundle(receipt.artifact, join(receipt.work, 'artifact'), version, run, sign, team);
+  const desktop = join(homedir(), 'Desktop');
+  // 交付已验签的目录本体。-n 保留桌面可能已经存在的同名产物。
+  await run('/bin/mv', ['-n', installer, desktop]);
+  if (existsSync(installer)) fail('桌面已经存在同名公民链安装包');
+  process.stdout.write('安装包：' + join(desktop, basename(installer)) + '\n');
 }
 
-async function compileMac() {
-  if (process.platform !== 'darwin' || process.arch !== 'arm64') fail('本机编译只支持 ARM64 macOS');
-  const shared = join(homedir(), 'tataku'), parent = checkWork(join(root, 'target/build'));
-  const developer = join(shared, 'Xcode.app/Contents/Developer');
-  const clang = join(developer, 'Toolchains/XcodeDefault.xctoolchain/usr/lib');
-  const openssl = join(shared, 'libraries/openssl'), tool = nodeTools(join(shared, 'bin/node'));
-  const env = {...process.env, NODE: tool.node, CARGO: 'cargo', RUSTUP_TOOLCHAIN: product.tools.rust,
-    CARGO_HOME: join(shared, 'rust/cargo'), RUSTUP_HOME: join(shared, 'rust/rustup'),
-    DEVELOPER_DIR: developer, LIBCLANG_PATH: clang, DYLD_FALLBACK_LIBRARY_PATH: clang + ':/usr/lib',
-    CARGO_NET_OFFLINE: 'true', GIT_ALLOW_PROTOCOL: 'file', PROTOC: process.env.PROTOC || 'protoc',
-    CPPFLAGS: '-I' + join(openssl, 'include'), LDFLAGS: '-L' + join(openssl, 'lib'),
-    PATH: [join(shared, 'bin'), '/opt/homebrew/bin', process.env.PATH].join(delimiter)};
-  mkdirSync(parent, {recursive: true});
-  const work = mkdtempSync(join(parent, 'local-'));
-  let retain = false;
-  try {
-    env.CITIZENCHAIN_RELEASE_VERSION = JSON.parse(readFileSync(join(root, 'node/tauri.conf.json'), 'utf8')).version;
-    env.CITIZENCHAIN_PG_DIST = await preparePostgres(work, env);
-    await runBuildProcess(tool.node, [tool.npm, 'ci', '--install-links=false', '--offline', '--ignore-scripts', '--no-audit', '--no-fund'], env, join(root, 'node/frontend'));
-    await buildPlatform('macos', {work, local: true, environment: env, async consume(receipt) {
-      console.log('TATA_COMPILE ' + JSON.stringify(receipt));
-      for await (const chunk of process.stdin) if (chunk.length) fail('编译消费通道只接受EOF');
-    }});
-  } catch (error) {
-    retain = error.retainWork || process.env.CITIZENCHAIN_RETAIN_FAILED_BUILD === '1';
-    throw error;
-  } finally {
-    if (!retain) rmSync(work, {recursive: true, force: true});
-  }
-}
-
-async function main(args) {
-  if (args.length === 2 && args[1] === 'macos') {
-    if (args[0] === 'compile') return compileMac();
-    if (args[0] === 'postgres') {
-      console.log('CITIZENCHAIN_PG_DIST=' + await preparePostgres(process.env.RUNNER_TEMP || root, process.env));
+async function compile(platform, exportPackage = false){
+ if(platform!=='macos'||process.platform!=='darwin'||process.arch!=='arm64')fail('本机公民链编译只支持ARM64 macOS');
+ const version=await latestReleaseVersion(platform);
+ const parent=join(root,'target/build');mkdirSync(parent,{recursive:true});checkWork(join(parent,'candidate'));
+ const work=mkdtempSync(join(parent,'local-'));
+ const environment={...process.env,PATH:process.env.HOME+'/.cargo/bin:'+process.env.HOME+'/.nvm/versions/node/v'+product.tools.node+'/bin:/opt/homebrew/bin:'+(process.env.PATH||'/usr/bin:/bin'),
+  NODE:nodeTools().node,CARGO:'cargo',CARGO_HOME:process.env.HOME+'/.cargo',RUSTUP_TOOLCHAIN:product.tools.rust,
+  CARGO_NET_OFFLINE:'true',GIT_ALLOW_PROTOCOL:'file',
+  CITIZENCHAIN_RELEASE_VERSION:version};
+ let safe=true;
+ try{
+  const run=(file,args,options)=>runBuildProcess(file,args,environment,work,options);
+  const developer=(await run('/usr/bin/xcode-select',['-p'],{capture:true})).stdout.trim();
+  environment.DEVELOPER_DIR=developer;environment.LIBCLANG_PATH=join(developer,'Toolchains/XcodeDefault.xctoolchain/usr/lib');
+  environment.DYLD_FALLBACK_LIBRARY_PATH=environment.LIBCLANG_PATH+':/usr/lib';
+  // 沿用本产品GitHub已经使用的官方来源、版本和编译选项；不安装替代版本。
+  const openssl=(await run('/opt/homebrew/bin/brew',['--prefix','openssl@3'],{capture:true})).stdout.trim();
+  environment.CPPFLAGS='-I'+join(openssl,'include');environment.LDFLAGS='-L'+join(openssl,'lib');
+  for(const name of ['bison','flex'])environment.PATH=(await run('/opt/homebrew/bin/brew',['--prefix',name],{capture:true})).stdout.trim()+'/bin:'+environment.PATH;
+  environment.CITIZENCHAIN_PG_DIST=await preparePostgres(work,environment);
+  // 本机复用已安装的声明版本，不从GitHub取得工具。
+  environment.PROTOC=process.env.PROTOC||'protoc';
+   await runBuildProcess(environment.NODE,[npmCLI(environment.NODE),'ci','--install-links=false','--offline','--ignore-scripts','--no-audit','--no-fund'],environment,join(root,'node/frontend'));
+  const previous=process.env;process.env=environment;
+  try{await buildPlatform(platform,{work,local:true,consume:async value=>{
+    if (exportPackage) {
+      await exportMacPackage(value, version, run);
       return;
     }
-  }
-  if (args.length === 1) return buildPlatform(args[0]);
-  fail('用法：build.mjs compile macos | postgres macos | <平台>');
+    process.stdout.write('TATA_COMPILE '+JSON.stringify(value)+'\n');
+    for await(const part of process.stdin)if(part.length)fail('编译消费通道只接受EOF');
+  }});}finally{process.env=previous;}
+ }catch(error){safe=!(error.retainWork || process.env.CITIZENCHAIN_RETAIN_FAILED_BUILD==='1');throw error;}finally{if(safe)rmSync(work,{recursive:true,force:true});}
 }
-
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main(process.argv.slice(2)).catch(error => { console.error(error.message); process.exitCode = 1; });
+ const args=process.argv.slice(2);
+ const operation=args.length===2&&(args[0]==='compile'||args[0]==='package')?compile(args[1],args[0]==='package'):args.length===2&&args[0]==='postgres'&&args[1]==='macos'
+  ? preparePostgres(process.env.RUNNER_TEMP || root,process.env).then(path=>process.stdout.write('CITIZENCHAIN_PG_DIST='+path+'\n'))
+  :args.length===1?buildPlatform(args[0]):Promise.reject(Error('编译参数无效'));
+ operation.catch(error => { process.stderr.write(error.message + '\n'); process.exitCode = 1; });
 }

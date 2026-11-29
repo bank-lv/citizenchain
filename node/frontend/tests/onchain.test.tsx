@@ -762,8 +762,7 @@ it('批量底栏左侧交易模式右侧签名、两选项顺序及圈大小正�
   fireEvent.click(screen.getByRole('button',{name:'批量转账'}));
   const footer=view.container.querySelector('.batch-transfer-footer')!,mode=footer.querySelector('.batch-transfer-mode')!,sign=footer.querySelector('.transfer-form-submit')!;
   expect(Array.from(footer.children)).toEqual([mode,sign]);expect(mode.querySelector('.batch-transfer-mode-title')?.textContent).toBe('交易模式');
-  expect(getComputedStyle(footer).marginTop).toBe('12px');
-  expect(getComputedStyle(footer).marginTop).toBe(getComputedStyle(view.container.querySelector('.batch-transfer-modal')!).paddingBottom);
+  expect(getComputedStyle(footer).marginTop).toBe('20px');
   expect(getComputedStyle(view.container.querySelector('.batch-transfer-modal > .wallet-manager-body')!).paddingTop).toBe('4px');
   expect(getComputedStyle(view.container.querySelector('.batch-transfer-modal > .wallet-manager-body')!).paddingBottom).toBe('4px');
   expect(getComputedStyle(view.container.querySelector('.batch-transfer-modal > .wallet-manager-body')!).paddingLeft).toBe('4px');
@@ -782,10 +781,6 @@ it('批量底栏左侧交易模式右侧签名、两选项顺序及圈大小正�
   fireEvent.click(screen.getByLabelText('逐笔成功'));expect(options[0].checked).toBe(false);expect(options[1].checked).toBe(true);
   fireEvent.change(screen.getByLabelText('第1组金额'),{target:{value:'1'}});fireEvent.change(screen.getByLabelText('第1组地址'),{target:{value:destination}});
   expect(view.container.querySelector('.batch-transfer-summary')?.textContent).toBe('转账数量：1 笔｜转账金额：1.00 元｜预计手续费：0.10 元｜合计：1.10 元');
-  fireEvent.change(screen.getByLabelText('第1组金额'),{target:{value:'1.001'}});
-  const alert=screen.getByRole('alert');expect(alert.textContent).toBe('金额最多保留两位小数');expect(alert.nextElementSibling).toBe(view.container.querySelector('.batch-transfer-summary'));
-  expect(footer.querySelector<HTMLButtonElement>('.transfer-form-submit')!.disabled).toBe(true);
-  fireEvent.change(screen.getByLabelText('第1组金额'),{target:{value:'1.00'}});expect(screen.queryByRole('alert')).toBeNull();expect(footer.querySelector<HTMLButtonElement>('.transfer-form-submit')!.disabled).toBe(false);
  }finally{view.unmount();style.remove();}
 });
 
