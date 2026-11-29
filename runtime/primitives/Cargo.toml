@@ -46,6 +46,10 @@ name = "account_derive_golden"
 path = "tests/account_derive_golden.rs"
 
 [[test]]
+name = "cc58_compatibility"
+path = "tests/cc58_compatibility.rs"
+
+[[test]]
 name = "sign_golden"
 path = "tests/sign_golden.rs"
 

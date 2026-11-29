@@ -201,6 +201,9 @@ substrate-wasm-builder = { git = "https://github.com/crcfrcn/polkadot-sdk.git", 
 # 允许自签证书传输使用 rustls provider 验证握手签名；
 # 节点身份仍由 Noise 协议按 peer ID 校验。
 [patch.crates-io]
+# CC58 中国链地址注册表：固定组织维护的源码，保持 2027 与既有地址字节兼容。
+ss58-registry = { git = "https://github.com/crcfrcn/cc58.git", rev = "f34f207329263a2db4c232f67322ab696e685186" }
+
 libp2p-websocket = { path = "node/libp2p" }
 # RISC-V 夹具与原生闭包共用上游固定原子能力补丁；来源由正式声明及锁文件控制。
 radium = { git = "https://github.com/paritytech/radium-0.7-fork.git", rev = "a5da15a15c90fd169d661d206cf0db592487f52b" }
