@@ -308,7 +308,7 @@ fn desktop_arguments_preserve_identity_and_archive_with_official_listen_ports() 
             if explicit_key {
                 key_file
             } else {
-                path.join("chains/citizenchain/network/secret_ed25519")
+                path.join("chains").join(primitives::core_const::CHAIN_ID).join("network/secret_ed25519")
             }
         );
     }
