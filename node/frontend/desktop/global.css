@@ -2649,7 +2649,9 @@ select option:checked {
 .qr-scanner-wrapper {
   position: relative;
   width: 320px;
-  height: 260px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
   margin: 0 auto;
   border-radius: 8px;
   overflow: hidden;
@@ -2657,6 +2659,9 @@ select option:checked {
 }
 
 .qr-scanner-video {
+  position: absolute;
+  inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -2679,9 +2684,10 @@ select option:checked {
   text-align: center;
 }
 
+/* 内框四周统一留16px，随正方形摄像头区域缩放。 */
 .qr-scanner-frame {
-  width: 200px;
-  height: 200px;
+  width: calc(100% - 32px);
+  height: calc(100% - 32px);
   border: 2px solid rgba(255, 255, 255, 0.7);
   border-radius: 8px;
   box-shadow: 0 0 0 2000px rgba(0, 0, 0, 0.3);
@@ -4054,7 +4060,7 @@ select option:checked {
 
 /* 批量输入沿用钱包管理的外壳、按钮和圆点，布局只作用于本弹窗。 */
 .batch-transfer-label {display:flex;align-items:center;gap:12px;}
-.batch-transfer-modal {--batch-row-gap:12px;width:min(800px,calc(100vw - 32px));}
+.batch-transfer-modal {--batch-row-gap:12px;width:min(800px,calc(100vw - 32px));padding-bottom:12px;}
 /* 扫码层与批量弹窗同属转账表单，须高于钱包弹窗的2000层。 */
 .transfer-form > .address-scan-modal-mask {z-index:2001;}
 /* 为原生焦点外框保留四周空间，滚动区不能裁掉最后一行的底边。 */
@@ -4066,8 +4072,9 @@ select option:checked {
 .batch-transfer-group input,.batch-transfer-group .scan-icon-btn {height:var(--scan-icon-size);box-sizing:border-box;}
 .batch-transfer-group textarea {min-height:var(--scan-icon-size);resize:none;overflow-y:hidden;overflow-x:auto;}
 .batch-transfer-group textarea[rows="1"] {height:var(--scan-icon-size);}
-.batch-transfer-summary {display:block;flex:none;margin-top:calc(var(--batch-row-gap) * 2);font-size:13px;line-height:20px;white-space:nowrap;overflow-x:auto;}
-.batch-transfer-footer {display:flex;align-items:center;gap:16px;margin-top:20px;}
+/* 汇总下移，底栏上方与弹窗底部保留相等留白。 */
+.batch-transfer-summary {display:block;flex:none;margin-top:calc(var(--batch-row-gap) * 3);font-size:13px;line-height:20px;white-space:nowrap;overflow-x:auto;}
+.batch-transfer-footer {display:flex;align-items:center;gap:16px;margin-top:12px;}
 .batch-transfer-mode {display:flex;align-items:center;flex:1;min-width:0;gap:16px;margin:0;padding:0;font-size:14px;line-height:20px;}
 .batch-transfer-mode-title {white-space:nowrap;}
 .batch-transfer-options {display:flex;align-items:center;justify-content:flex-start;gap:16px;}
@@ -4077,3 +4084,6 @@ select option:checked {
 .transfer-signing-item {padding:10px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere;white-space:pre-wrap;}
 
 .transfer-scan-icon {display:inline-block;width:18px;height:18px;background-color:currentColor;mask:url('../../../icons/scan.svg') center/contain no-repeat;-webkit-mask:url('../../../icons/scan.svg') center/contain no-repeat;}
+
+/* 标题上下等距；上方沿用弹窗20px内边距。 */
+.address-scan-modal > .qr-instruction {margin: 0 0 20px;}

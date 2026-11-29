@@ -25,7 +25,16 @@ jobs:
       name: 计算本Run版本
       env:
         GH_TOKEN: ${{ github.token }}
-      run: node --input-type=module -e "import {version} from './.github/release.mjs'; await version('macos')"
+      run: |
+        set -euo pipefail
+        prefix='公民链·macOS·v'
+        base=$(node -p 'require("./node/tauri.conf.json").version')
+        latest=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' |
+          awk -v p="$prefix" 'index($0,p)==1 { print substr($0,length(p)+1) }' | sort -V | tail -1)
+        if [ -n "$latest" ]; then
+          base=$(node -p 'const [a,b,c]=process.argv[1].split("."); [a,b,BigInt(c)+1n].join(".")' "$latest")
+        fi
+        echo "version=$base" >> "$GITHUB_OUTPUT"
   build:
     name: 公民链·macOS·v${{ needs.prepare.outputs.version }}
     needs: prepare
@@ -51,7 +60,7 @@ jobs:
     - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
       with: {node-version: '25.2.1'}
     - uses: dtolnay/rust-toolchain@032958afbdc797a9164d3bc0b56325c1308924a5
-      with: {toolchain: '1.97.1', targets: 'aarch64-apple-darwin, wasm32v1-none', components: rust-src}
+      with: {toolchain: '1.97.1', targets: 'aarch64-apple-darwin, wasm32v1-none, wasm32-unknown-unknown', components: rust-src}
     - name: 恢复本平台官方增量缓存
       continue-on-error: true
       timeout-minutes: 5
@@ -66,15 +75,55 @@ jobs:
           target/cache/macos/postgresql-*
         key: &cacheKey citizenchain-macos-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'crates/protocol/Cargo.lock', 'config.toml', 'crates/scanner/package-lock.json', 'node/frontend/package-lock.json', 'onchina/platformweb/package-lock.json', 'onchina/registryweb/package-lock.json', 'onchina/legislationweb/package-lock.json', 'onchina/private/frontend/package-lock.json', 'onchina/judicial/frontend/package-lock.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
         restore-keys: 'citizenchain-macos-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(''Cargo.lock'', ''crates/protocol/Cargo.lock'', ''config.toml'', ''crates/scanner/package-lock.json'', ''node/frontend/package-lock.json'', ''onchina/platformweb/package-lock.json'', ''onchina/registryweb/package-lock.json'', ''onchina/legislationweb/package-lock.json'', ''onchina/private/frontend/package-lock.json'', ''onchina/judicial/frontend/package-lock.json'') }}-'
-    - name: 准备 macOS 原生依赖、官方 protoc 与签名身份
-      run: node --input-type=module -e "import {prepareTools} from './.github/release.mjs'; await prepareTools()"
-    - name: 执行产品所属真实测试
-      run: node --input-type=module -e "import {test} from './.github/release.mjs'; await test()"
+    - name: 准备原生工具与固定版本依赖
+      run: |
+        brew install bison flex openssl@3
+        PATH="$(brew --prefix bison)/bin:$(brew --prefix flex)/bin:$PATH"; export PATH
+        openssl="$(brew --prefix openssl@3)"
+        export CPPFLAGS="-I$openssl/include" LDFLAGS="-L$openssl/lib"
+        clang="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib"
+        echo "LIBCLANG_PATH=$clang" >> "$GITHUB_ENV"
+        echo "DYLD_FALLBACK_LIBRARY_PATH=$clang:/usr/lib" >> "$GITHUB_ENV"
+        curl -fsSL --retry 3 https://github.com/protocolbuffers/protobuf/releases/download/v35.0/protoc-35.0-osx-aarch_64.zip -o "$RUNNER_TEMP/protoc.zip"
+        unzip -q "$RUNNER_TEMP/protoc.zip" -d "$RUNNER_TEMP/protoc"
+        echo "PROTOC=$RUNNER_TEMP/protoc/bin/protoc" >> "$GITHUB_ENV"
+        mkdir -p "$RUNNER_TEMP/pg-source"
+        curl -fsSL --retry 3 https://download.postgresql.org/pub/source/v19.0/postgresql-19.0.tar.bz2 -o "$RUNNER_TEMP/pg-source/postgres.tar.bz2"
+        cd "$RUNNER_TEMP/pg-source"
+        echo 'a89fd70efbad6a08c7dbed8d4872e3af30170d9e5ca9dc7906523be95b4e692d  postgres.tar.bz2' | shasum -a 256 -c
+        tar -xjf postgres.tar.bz2
+        cd postgresql-19.0
+        ./configure --prefix="$RUNNER_TEMP/pg" --datadir="$RUNNER_TEMP/pg/share/postgresql" --without-icu --without-readline --without-zlib --with-ssl=openssl
+        make -j4
+        make install
+        echo "CITIZENCHAIN_PG_DIST=$RUNNER_TEMP/pg" >> "$GITHUB_ENV"
+    - name: 执行锁定源码测试
+      run: |
+        NODE="$(node -p 'process.execPath')"; export NODE
+        TAURI_CONFIG="$(node -e 'console.log(JSON.stringify({build:{frontendDist:"frontend"}}))')"; export TAURI_CONFIG
+        export DYLD_FALLBACK_LIBRARY_PATH="$LIBCLANG_PATH:/usr/lib"
+        node scripts/runtime.mjs fixture
+        export WASM_FILE="$CITIZENCHAIN_WORK_DIR/fixture/runtime.wasm"
+        export SKIP_WASM_BUILD=1
+        cargo test --manifest-path crates/protocol/Cargo.toml --locked
     - name: 编译及核对完整产物
       run: |
         set -euo pipefail
         test "$(git rev-parse HEAD)" = "$CITIZENCHAIN_SOURCE_SHA"
         git diff --quiet HEAD
+        keychain="$RUNNER_TEMP/citizenchain-signing.keychain-db"
+        password="$(openssl rand -hex 32)"
+        printf '::add-mask::%s\n' "$password"
+        printf '%s' "$APPLE_CERTIFICATE" | base64 -D > "$RUNNER_TEMP/citizenchain.p12"
+        printf '%s' "$APPLE_PROFILE_BASE64" | base64 -D > "$RUNNER_TEMP/citizenchain.provisionprofile"
+        security create-keychain -p "$password" "$keychain"
+        security set-keychain-settings -lut 21600 "$keychain"
+        security unlock-keychain -p "$password" "$keychain"
+        security import "$RUNNER_TEMP/citizenchain.p12" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+        security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain"
+        security list-keychains -d user -s "$keychain" login.keychain-db
+        rm "$RUNNER_TEMP/citizenchain.p12"
+        export CITIZENCHAIN_MAC_PROFILE="$RUNNER_TEMP/citizenchain.provisionprofile"
         node scripts/build.mjs macos
       env:
         APPLE_CERTIFICATE: "${{ secrets.APPLE_CERTIFICATE_BASE64 }}"
@@ -84,20 +133,60 @@ jobs:
         APPLE_TEAM_ID: MHYMVRN6FC
         APPLE_ID: "${{ secrets.APPLE_ID }}"
         APPLE_PASSWORD: "${{ secrets.APPLE_PASSWORD }}"
-    - name: 验收链上中国实际模块产物
-      run: node --input-type=module -e "import {testModules} from './.github/release.mjs'; await testModules()"
+    - name: 验收模块产物与节点
+      run: |
+        export ONCHINA_TEST_MODULE_ROOT="$CITIZENCHAIN_WORK_DIR/onchina-modules"
+        export ONCHINA_TEST_MODULE_IDS='["registry","legislation","private","judicial"]'
+        node --test --test-name-pattern='实际模块产物' onchina/platform/tests/structure.test.mjs
+        npm --prefix onchina/platformweb test -- -t '实际IIFE装载'
+        npm --prefix node/frontend test
+        NODE="$(node -p 'process.execPath')"; export NODE
+        export WASM_FILE="$CITIZENCHAIN_WORK_DIR/fixture/runtime.wasm" SKIP_WASM_BUILD=1
+        export DYLD_FALLBACK_LIBRARY_PATH="$LIBCLANG_PATH:/usr/lib"
+        cargo --config config.toml test --locked --release -p node --lib
     - name: 验收唯一签名安装包
       run: |
-        test "$(ls -A target/build/macos/artifact)" = '公民链.app'
-        codesign --verify --deep --strict 'target/build/macos/artifact/公民链.app'
+        set -euo pipefail
+        dir="$CITIZENCHAIN_WORK_DIR/artifact"
+        app="$dir/公民链.app"
+        wrapper="$CITIZENCHAIN_WORK_DIR/install/公民链.app"
+        codesign --verify --deep --strict "$app"
+        mkdir -p "$wrapper/Contents/Helpers"
+        ditto "$app/Contents/Resources/installer/安装公民链.app" "$wrapper"
+        plutil -replace CFBundleIdentifier -string macOS.citizenappchain.distribution "$wrapper/Contents/Info.plist"
+        ditto "$app" "$wrapper/Contents/Helpers/citizenchain.app"
+        codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$wrapper"
+        codesign --verify --deep --strict "$wrapper"
+        ditto -c -k --keepParent "$wrapper" "$dir/公民链.zip"
+        notarization=$(xcrun notarytool submit "$dir/公民链.zip" --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait --output-format json)
+        test "$(jq -r .status <<< "$notarization")" = Accepted
+        xcrun stapler staple "$wrapper"
+        xcrun stapler validate "$wrapper"
+        ditto -c -k --keepParent "$wrapper" "$dir/公民链.zip"
+        ditto -x -k "$dir/公民链.zip" "$RUNNER_TEMP/release-check"
+        codesign --verify --deep --strict "$RUNNER_TEMP/release-check/公民链.app"
+      env:
+        APPLE_SIGNING_IDENTITY: 'Developer ID Application: WEI CHENG (MHYMVRN6FC)'
+        APPLE_TEAM_ID: MHYMVRN6FC
+        APPLE_ID: "${{ secrets.APPLE_ID }}"
+        APPLE_PASSWORD: "${{ secrets.APPLE_PASSWORD }}"
     - name: 归档复核并记录正式附件字节
       id: assets
       uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd
       with:
         retries: 0
         script: |
-          const {recordAssets}=await import(require('node:url').pathToFileURL(process.env.GITHUB_WORKSPACE+'/.github/release.mjs').href);
-          await recordAssets({context,core});
+          const {createHash}=require('node:crypto'), {readFileSync}=require('node:fs'), {join}=require('node:path');
+          const {product}=await import(require('node:url').pathToFileURL(join(process.env.GITHUB_WORKSPACE,'scripts/config.mjs')).href);
+          const p=process.env.PLATFORM, declared=product.platforms[p], version=process.env.CITIZENCHAIN_RELEASE_VERSION;
+          const tag=product.title+'·'+declared.name+'·v'+version;
+          const files=declared.files ?? [declared.releaseOutput ?? declared.output];
+          const assets=files.map(output=>{
+            const bytes=readFileSync(join(process.env.CITIZENCHAIN_WORK_DIR,'artifact',output));
+            if(!bytes.length) throw Error('构建产物为空：'+output);
+            return {name:declared.artifact?.replace('{version}',version) ?? output,output, label:tag+(p==='wasm'?output.slice(7):declared.releaseExtension ?? declared.extension),size:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')};
+          });
+          core.setOutput('assets',JSON.stringify(assets));
     - name: 上传已验收的唯一附件
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
       with:
@@ -137,8 +226,39 @@ jobs:
       with:
         retries: 0
         script: |
-          const {publish}=await import(require('node:url').pathToFileURL(process.env.GITHUB_WORKSPACE+'/.github/release.mjs').href);
-          await publish({context,github,core});
+          const {createHash}=require('node:crypto'), {readFileSync}=require('node:fs'), {join}=require('node:path');
+          const {product}=await import(require('node:url').pathToFileURL(join(process.env.GITHUB_WORKSPACE,'scripts/config.mjs')).href);
+          const p=process.env.PLATFORM, version=process.env.CITIZENCHAIN_RELEASE_VERSION, platform=product.platforms[p];
+          const tag=product.title+'·'+platform.name+'·v'+version, repo=context.repo;
+          const assets=JSON.parse(process.env.SOURCE_ASSETS);
+          const proof={schema:1,repository:product.repository,product_id:product.id,platform:p,workflow:'.github/workflows/'+platform.workflow,version,tag,source_sha:context.sha,run_id:context.runId,run_attempt:Number(process.env.GITHUB_RUN_ATTEMPT),assets:assets.map(({output,...asset})=>asset)};
+          if(p==='wasm'){
+            const base=JSON.parse(process.env.CITIZENCHAIN_RUNTIME_BASE);
+            proof.runtime={source_sha:context.sha,spec_name:base.specName,genesis_hash:base.genesisHash,base_block_hash:base.blockHash,base_spec_version:base.specVersion,base_transaction_version:base.transactionVersion,spec_version:Number(version),transaction_version:Number(process.env.CITIZENCHAIN_RUNTIME_TRANSACTION_VERSION)};
+          }
+          const body='<!-- automation:'+JSON.stringify(proof)+' -->';
+          const create=()=>github.rest.repos.createRelease({...repo,tag_name:tag,name:tag,target_commitish:context.sha,body,draft:true});
+          const inputs=assets.map(asset=>{
+            const data=readFileSync(join(process.env.RUNNER_TEMP,'artifact',asset.output));
+            if(data.length!==asset.size || createHash('sha256').update(data).digest('hex')!==asset.sha256)throw Error('产物下载校验失败');
+            return {asset,data};
+          });
+          const {data: release}=await create();
+          try {
+            for(const {asset,data} of inputs){
+              const {data: uploaded}=await github.rest.repos.uploadReleaseAsset({...repo,release_id:release.id,data,name:asset.name,label:asset.label});
+              if(uploaded.size!==asset.size||uploaded.digest!=='sha256:'+asset.sha256)throw Error('上传附件校验失败');
+            }
+            await github.rest.repos.updateRelease({...repo,release_id:release.id,draft:false});
+            const {data: ref}=await github.rest.git.getRef({...repo,ref:'tags/'+tag});
+            if(ref.object.type!=='commit'||ref.object.sha!==context.sha)throw Error('发布 Tag 提交不符');
+            const {data: published}=await github.rest.repos.getRelease({...repo,release_id:release.id});
+            if(published.draft||published.body!==body||published.assets.length!==assets.length)throw Error('Release 回读不符');
+          }catch(error){
+            const {data: current}=await github.rest.repos.getRelease({...repo,release_id:release.id});
+            if(current.draft)await github.rest.repos.deleteRelease({...repo,release_id:release.id});
+            throw error;
+          }
   # 必须保留最近成功1条、失败1条；修复验收后禁止改动。
   cleanup:
     name: 公民链·macOS·v${{ needs.prepare.outputs.version }}
@@ -164,7 +284,6 @@ jobs:
         script: |
           const {pathToFileURL}=await import('node:url');
           const {product}=await import(pathToFileURL(process.env.GITHUB_WORKSPACE+'/scripts/config.mjs').href);
-          const {confirmRunDeleted}=await import(pathToFileURL(process.env.GITHUB_WORKSPACE+'/.github/release.mjs').href);
           const p=process.env.PLATFORM,repo=context.repo,workflow=product.platforms[p].workflow;
           const prefix=product.title+'·'+product.platforms[p].name+'·v';
           const rows=()=>github.paginate(github.rest.actions.listWorkflowRuns,{...repo,workflow_id:workflow,branch:'main',per_page:100});
@@ -200,7 +319,13 @@ jobs:
               await github.rest.repos.deleteRelease({...repo,release_id:release.id});
             }
             await github.rest.actions.deleteWorkflowRun({...repo,run_id:old.id});
-            await confirmRunDeleted({github,repo,run_id:old.id});
+            let removed=false;
+            for(const delay of [0,250,500,1000,2000,4000]){
+              if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+              try{await github.rest.actions.getWorkflowRun({...repo,run_id:old.id});}
+              catch(error){if(error.status!==404)throw error;removed=true;break;}
+            }
+            if(!removed)throw Error('历史 Run 未确认删除');
           }
           // 单项404之后列表仍可能短暂可见；只重读集合，原删除和最终断言保持。
           let remaining=await rows();

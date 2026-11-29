@@ -2,7 +2,12 @@
 
 #[cfg(feature = "std")]
 fn main() {
-    // 强制环境切换时重新运行 build.rs，确保嵌入的 WASM 来源明确；此文件不编译 WASM。
+    println!("cargo:rerun-if-env-changed=CITIZENCHAIN_BUILD_RUNTIME_WASM");
+    if std::env::var("CITIZENCHAIN_BUILD_RUNTIME_WASM").as_deref() == Ok("1") {
+        substrate_wasm_builder::WasmBuilder::build_using_defaults();
+        return;
+    }
+    // 强制环境切换时重新运行 build.rs，确保嵌入的 WASM 来源明确。
     println!("cargo:rerun-if-env-changed=WASM_FILE");
     if let Ok(wasm_file) = std::env::var("WASM_FILE") {
         // ── 使用 CI 预编译的 WASM（本地启动脚本、全新创世、升级工具）──

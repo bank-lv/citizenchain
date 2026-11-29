@@ -8,7 +8,6 @@ run-name: 公民链·WASM·v${{ inputs.version }}
       version: {description: '读取链上spec_version后加1的目标整数版本', required: true, type: string}
       transaction_version: {description: '读取链上transaction_version后加1的目标整数版本', required: true, type: string}
       runtime_base: {description: '本机节点读取的Runtime基线JSON，仅属于本轮任务', required: true, type: string}
-      source_sha: {description: '批准的main完整提交', required: true, type: string}
 concurrency:
   group: "${{ github.repository }}-wasm-${{ github.event_name }}"
   cancel-in-progress: false
@@ -19,7 +18,7 @@ env:
   CITIZENCHAIN_RELEASE_VERSION: "${{ inputs.version }}"
   CITIZENCHAIN_RUNTIME_TRANSACTION_VERSION: "${{ inputs.transaction_version }}"
   CITIZENCHAIN_RUNTIME_BASE: "${{ inputs.runtime_base }}"
-  CITIZENCHAIN_SOURCE_SHA: "${{ inputs.source_sha }}"
+  CITIZENCHAIN_SOURCE_SHA: "${{ github.sha }}"
 jobs:
   prepare:
     name: 公民链·WASM·v${{ inputs.version }}
@@ -29,13 +28,10 @@ jobs:
     steps:
     - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       with: {ref: "${{ github.sha }}", persist-credentials: false}
-    - name: 核对产品候选及准确源码
-      uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd
-      with:
-        retries: 0
-        script: |
-          const {wasmVersion}=await import(require('node:url').pathToFileURL(process.env.GITHUB_WORKSPACE+'/.github/release.mjs').href);
-          await wasmVersion({context,github,core});
+    - name: 核对源码与目标版本
+      run: |
+        test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+        node --input-type=module -e 'const b=JSON.parse(process.env.CITIZENCHAIN_RUNTIME_BASE); if(String(b.specVersion+1)!==process.env.CITIZENCHAIN_RELEASE_VERSION||String(b.transactionVersion+1)!==process.env.CITIZENCHAIN_RUNTIME_TRANSACTION_VERSION)throw Error("Runtime 双版本基线不符")'
   build:
     name: 公民链·WASM·v${{ inputs.version }}
     needs: prepare
@@ -49,8 +45,6 @@ jobs:
       npm_config_cache: "${{ github.workspace }}/target/cache/wasm/npm"
     outputs:
       assets: "${{ steps.assets.outputs.assets }}"
-      runtime: "${{ steps.assets.outputs.runtime }}"
-      version: "${{ steps.assets.outputs.version }}"
     steps:
     - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       with: {ref: "${{ github.sha }}", persist-credentials: false}
@@ -58,8 +52,14 @@ jobs:
       with: {node-version: '25.2.1'}
     - uses: dtolnay/rust-toolchain@032958afbdc797a9164d3bc0b56325c1308924a5
       with: {toolchain: '1.97.1', targets: 'wasm32v1-none', components: rust-src}
-    - name: 安装编译依赖与固定 protoc
-      run: node --input-type=module -e "import {prepareTools} from './.github/release.mjs'; await prepareTools()"
+    - name: 准备原生工具与固定版本依赖
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y clang llvm-dev libclang-dev libssl-dev pkg-config unzip
+        echo "LIBCLANG_PATH=$(llvm-config --libdir)" >> "$GITHUB_ENV"
+        curl -fsSL --retry 3 https://github.com/protocolbuffers/protobuf/releases/download/v35.0/protoc-35.0-linux-x86_64.zip -o "$RUNNER_TEMP/protoc.zip"
+        unzip -q "$RUNNER_TEMP/protoc.zip" -d "$RUNNER_TEMP/protoc"
+        echo "PROTOC=$RUNNER_TEMP/protoc/bin/protoc" >> "$GITHUB_ENV"
     - name: 恢复本平台官方增量缓存
       continue-on-error: true
       timeout-minutes: 5
@@ -73,8 +73,9 @@ jobs:
           target/cache/wasm/npm
         key: &cacheKey citizenchain-wasm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'crates/protocol/Cargo.lock', 'config.toml', 'crates/scanner/package-lock.json', 'node/frontend/package-lock.json', 'onchina/platformweb/package-lock.json', 'onchina/registryweb/package-lock.json', 'onchina/legislationweb/package-lock.json', 'onchina/private/frontend/package-lock.json', 'onchina/judicial/frontend/package-lock.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
         restore-keys: 'citizenchain-wasm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(''Cargo.lock'', ''crates/protocol/Cargo.lock'', ''config.toml'', ''crates/scanner/package-lock.json'', ''node/frontend/package-lock.json'', ''onchina/platformweb/package-lock.json'', ''onchina/registryweb/package-lock.json'', ''onchina/legislationweb/package-lock.json'', ''onchina/private/frontend/package-lock.json'', ''onchina/judicial/frontend/package-lock.json'') }}-'
-    - name: 执行产品所属真实测试
-      run: node --input-type=module -e "import {test} from './.github/release.mjs'; await test()"
+    - name: 执行锁定源码测试
+      run: |
+        cargo --config config.toml test --locked --release -p runtime --all-targets
     - name: 编译、执行整链验收及核对完整产物
       id: runtime
       run: |
@@ -88,8 +89,17 @@ jobs:
       with:
         retries: 0
         script: |
-          const {recordAssets}=await import(require('node:url').pathToFileURL(process.env.GITHUB_WORKSPACE+'/.github/release.mjs').href);
-          await recordAssets({context,core});
+          const {createHash}=require('node:crypto'), {readFileSync}=require('node:fs'), {join}=require('node:path');
+          const {product}=await import(require('node:url').pathToFileURL(join(process.env.GITHUB_WORKSPACE,'scripts/config.mjs')).href);
+          const p=process.env.PLATFORM, declared=product.platforms[p], version=process.env.CITIZENCHAIN_RELEASE_VERSION;
+          const tag=product.title+'·'+declared.name+'·v'+version;
+          const files=declared.files ?? [declared.releaseOutput ?? declared.output];
+          const assets=files.map(output=>{
+            const bytes=readFileSync(join(process.env.CITIZENCHAIN_WORK_DIR,'artifact',output));
+            if(!bytes.length) throw Error('构建产物为空：'+output);
+            return {name:declared.artifact?.replace('{version}',version) ?? output,output, label:tag+(p==='wasm'?output.slice(7):declared.releaseExtension ?? declared.extension),size:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')};
+          });
+          core.setOutput('assets',JSON.stringify(assets));
     - name: 保存本平台官方增量缓存
       if: success() || failure()
       continue-on-error: true
@@ -103,15 +113,15 @@ jobs:
       with: {name: "公民链·WASM·v${{ inputs.version }}", path: "target/build/wasm/artifact", if-no-files-found: error}
     - name: 清理本轮编译现场
       if: always()
-      run: node --input-type=module -e "import {cleanWork} from './scripts/runtime.mjs'; cleanWork();"
+      run: |
+        test "$CITIZENCHAIN_WORK_DIR" = "$GITHUB_WORKSPACE/target/build/wasm"
+        node -e 'require("node:fs").rmSync(process.env.CITIZENCHAIN_WORK_DIR,{recursive:true,force:true})'
   release:
     name: 公民链·WASM·v${{ inputs.version }}
     needs: build
     runs-on: ubuntu-24.04
     permissions: {contents: write, actions: read}
     env:
-      RUNTIME_BUILD: "${{ needs.build.outputs.runtime }}"
-      BUILT_VERSION: "${{ needs.build.outputs.version }}"
       GH_TOKEN: "${{ github.token }}"
       SOURCE_ASSETS: "${{ needs.build.outputs.assets }}"
     steps:
@@ -124,8 +134,39 @@ jobs:
       with:
         retries: 0
         script: |
-          const {publish}=await import(require('node:url').pathToFileURL(process.env.GITHUB_WORKSPACE+'/.github/release.mjs').href);
-          await publish({context,github,core});
+          const {createHash}=require('node:crypto'), {readFileSync}=require('node:fs'), {join}=require('node:path');
+          const {product}=await import(require('node:url').pathToFileURL(join(process.env.GITHUB_WORKSPACE,'scripts/config.mjs')).href);
+          const p=process.env.PLATFORM, version=process.env.CITIZENCHAIN_RELEASE_VERSION, platform=product.platforms[p];
+          const tag=product.title+'·'+platform.name+'·v'+version, repo=context.repo;
+          const assets=JSON.parse(process.env.SOURCE_ASSETS);
+          const proof={schema:1,repository:product.repository,product_id:product.id,platform:p,workflow:'.github/workflows/'+platform.workflow,version,tag,source_sha:context.sha,run_id:context.runId,run_attempt:Number(process.env.GITHUB_RUN_ATTEMPT),assets:assets.map(({output,...asset})=>asset)};
+          if(p==='wasm'){
+            const base=JSON.parse(process.env.CITIZENCHAIN_RUNTIME_BASE);
+            proof.runtime={source_sha:context.sha,spec_name:base.specName,genesis_hash:base.genesisHash,base_block_hash:base.blockHash,base_spec_version:base.specVersion,base_transaction_version:base.transactionVersion,spec_version:Number(version),transaction_version:Number(process.env.CITIZENCHAIN_RUNTIME_TRANSACTION_VERSION)};
+          }
+          const body='<!-- automation:'+JSON.stringify(proof)+' -->';
+          const create=()=>github.rest.repos.createRelease({...repo,tag_name:tag,name:tag,target_commitish:context.sha,body,draft:true});
+          const inputs=assets.map(asset=>{
+            const data=readFileSync(join(process.env.RUNNER_TEMP,'artifact',asset.output));
+            if(data.length!==asset.size || createHash('sha256').update(data).digest('hex')!==asset.sha256)throw Error('产物下载校验失败');
+            return {asset,data};
+          });
+          const {data: release}=await create();
+          try {
+            for(const {asset,data} of inputs){
+              const {data: uploaded}=await github.rest.repos.uploadReleaseAsset({...repo,release_id:release.id,data,name:asset.name,label:asset.label});
+              if(uploaded.size!==asset.size||uploaded.digest!=='sha256:'+asset.sha256)throw Error('上传附件校验失败');
+            }
+            await github.rest.repos.updateRelease({...repo,release_id:release.id,draft:false});
+            const {data: ref}=await github.rest.git.getRef({...repo,ref:'tags/'+tag});
+            if(ref.object.type!=='commit'||ref.object.sha!==context.sha)throw Error('发布 Tag 提交不符');
+            const {data: published}=await github.rest.repos.getRelease({...repo,release_id:release.id});
+            if(published.draft||published.body!==body||published.assets.length!==assets.length)throw Error('Release 回读不符');
+          }catch(error){
+            const {data: current}=await github.rest.repos.getRelease({...repo,release_id:release.id});
+            if(current.draft)await github.rest.repos.deleteRelease({...repo,release_id:release.id});
+            throw error;
+          }
   # 必须保留最近成功1条、失败1条；修复验收后禁止改动。
   cleanup:
     name: 公民链·WASM·v${{ inputs.version }}
@@ -150,7 +191,6 @@ jobs:
         retries: 0
         script: |
           const {pathToFileURL}=await import('node:url');
-          const {confirmRunDeleted}=await import(pathToFileURL(process.env.GITHUB_WORKSPACE+'/.github/release.mjs').href);
           const {product}=await import(pathToFileURL(process.env.GITHUB_WORKSPACE+'/scripts/config.mjs').href);
           const p=process.env.PLATFORM,repo=context.repo,workflow=product.platforms[p].workflow;
           const prefix=product.title+'·'+product.platforms[p].name+'·v';
@@ -187,7 +227,13 @@ jobs:
               await github.rest.repos.deleteRelease({...repo,release_id:release.id});
             }
             await github.rest.actions.deleteWorkflowRun({...repo,run_id:old.id});
-            await confirmRunDeleted({github,repo,run_id:old.id});
+            let removed=false;
+            for(const delay of [0,250,500,1000,2000,4000]){
+              if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+              try{await github.rest.actions.getWorkflowRun({...repo,run_id:old.id});}
+              catch(error){if(error.status!==404)throw error;removed=true;break;}
+            }
+            if(!removed)throw Error('历史 Run 未确认删除');
           }
           // 单项404之后列表仍可能短暂可见；只重读集合，原删除和最终断言保持。
           let remaining=await rows();

@@ -5,12 +5,36 @@ import { defineConfig, type UserConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createRequire } from 'node:module';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { createSecureContext } from 'node:tls';
 
 const host = process.env.TAURI_DEV_HOST;
 
 // 开发及预览必须显式提供证书和私钥；构建静态资源不启动TLS服务。
-const { developmentTLS, FLAT_FEE, qrWasmDefinition, qrNoticePlugin } = createRequire(import.meta.url)('../../scripts/build.mjs');
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const FLAT_FEE = Number(readFileSync(join(root, 'runtime/primitives/src/fee_policy.rs'), 'utf8').match(/^pub const FLAT_FEE: u128 = ([0-9_]+);$/m)![1].replace(/_/g, ''));
+
+export function developmentTLS(cert: string | undefined, key: string | undefined) {
+  if (!cert || !key) throw Error('开发 HTTPS 需要证书和私钥');
+  const options = {cert: readFileSync(cert), key: readFileSync(key), minVersion: 'TLSv1.3' as const};
+  createSecureContext(options);
+  return options;
+}
+
+export function qrWasmDefinition() {
+  const target = join(root, 'target/build/qr');
+  execFileSync(process.env.CARGO || 'cargo', ['build', '--locked', '--release', '--manifest-path',
+    join(root, 'crates/protocol/Cargo.toml'), '--no-default-features', '--features', 'wasm', '--target', 'wasm32-unknown-unknown'],
+    {cwd: root, env: {...process.env, CARGO_TARGET_DIR: target}, stdio: 'inherit'});
+  return JSON.stringify(readFileSync(join(target, 'wasm32-unknown-unknown/release/qr_protocol.wasm')).toString('base64'));
+}
+
+export function qrNoticePlugin() {
+  return {name: 'citizen-qr-notice', generateBundle(this: {emitFile: (asset: {type: 'asset'; fileName: string; source: Uint8Array}) => unknown}) {
+    this.emitFile({type: 'asset', fileName: 'NOTICE', source: readFileSync(join(root, 'crates/protocol/NOTICE'))});
+  }};
+}
 
 export default defineConfig(async ({ command }): Promise<UserConfig> => {
   const https = command === "serve" ? developmentTLS(process.env.CITIZENCHAIN_NODE_TLS_CERT_FILE, process.env.CITIZENCHAIN_NODE_TLS_KEY_FILE) : undefined;

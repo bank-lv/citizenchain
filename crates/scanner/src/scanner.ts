@@ -1,17 +1,60 @@
 // 管理浏览器相机和图片识别、设备错误及单次扫码生命周期。
 
-import jsQR from 'jsqr';
 
 const scanIntervalMs = 250;
 const cameraStartTimeoutMs = 10_000;
 
-/** 统一二维码解码器签名；正式环境固定由 jsQR 实现。 */
-export type QrDecoder = (
-  data: Uint8ClampedArray,
-  width: number,
-  height: number,
-  options: { inversionAttempts: 'attemptBoth' },
-) => { data: string } | null;
+/** 浏览器只使用官方ZXing-C++ 3.1.1 WASM接口；产品决定允许码型。 */
+export type QrDecoder = (data: Uint8ClampedArray, width: number, height: number) => {data: string} | null;
+export type ImageResult = {text: string; format: string; position: unknown; bytes: Uint8Array};
+type Results = {size(): number; get(index: number): ImageResult & {error: string}; delete(): void};
+type ImageModule = {HEAPU8: Uint8Array; _malloc(size: number): number; _free(pointer: number): void;
+  readBarcodesFromPixmap(pointer: number, width: number, height: number, tryHarder: boolean, formats: string, maximum: number): Results};
+export type ImageResources = {moduleUrl: string; wasmUrl: string};
+const modules = new Map<string, Promise<ImageModule>>();
+const defaults = () => ({moduleUrl: new URL('../assets/zxing.mjs', import.meta.url).href,
+  wasmUrl: new URL('../assets/zxing.wasm', import.meta.url).href});
+
+async function prepareImageReader(resources = defaults()): Promise<ImageModule> {
+  const key = resources.moduleUrl + '\n' + resources.wasmUrl;
+  let loading = modules.get(key);
+  if (!loading) {
+    loading = (async () => {
+      const factory = (await import(/* @vite-ignore */ resources.moduleUrl)).default as
+        (options: {locateFile: () => string}) => Promise<ImageModule>;
+      return factory({locateFile: () => resources.wasmUrl});
+    })();
+    modules.set(key, loading);
+    void loading.catch(() => {if (modules.get(key) === loading) modules.delete(key);});
+  }
+  return loading;
+}
+
+function readPixels(module: ImageModule, data: Uint8ClampedArray, width: number, height: number, formats: string): ImageResult[] {
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 ||
+      width > 4096 || height > 4096 || data.length !== width * height * 4) throw Error('二维码图像输入无效');
+  const pointer = module._malloc(data.length);
+  if (!pointer) throw Error('二维码图像内存不足');
+  let results: Results | undefined;
+  try {
+    module.HEAPU8.set(data, pointer);
+    results = module.readBarcodesFromPixmap(pointer, width, height, true, formats, 64);
+    const values: ImageResult[] = [];
+    for (let i = 0; i < results.size(); i++) {
+      const value = results.get(i);
+      if (value.error) continue;
+      values.push({text: value.text, format: value.format, position: value.position,
+        bytes: Uint8Array.from(value.bytes)});
+    }
+    return values;
+  } finally {results?.delete(); module._free(pointer);}
+}
+
+/** Frappe等宿主复用同一识别入口；空formats保留原条码格式能力。 */
+export async function readImage(data: ImageData, options: {formats?: string; resources?: ImageResources} = {}): Promise<ImageResult[]> {
+  return readPixels(await prepareImageReader(options.resources), data.data, data.width, data.height,
+    options.formats ?? 'QRCodeModel2');
+}
 
 export type ScannerFailureKind =
   | 'insecure-context'
@@ -47,6 +90,7 @@ export interface ScannerCallbacks {
  */
 export interface ScannerControllerDependencies {
   decode?: QrDecoder;
+  imageResources?: ImageResources;
   getUserMedia?: (constraints: MediaStreamConstraints) => Promise<MediaStream>;
   createCanvas?: () => HTMLCanvasElement;
   createImageBitmap?: (image: ImageBitmapSource) => Promise<ImageBitmap>;
@@ -65,11 +109,12 @@ export interface ScannerControllerLike {
 /**
  * 浏览器扫码设备控制器。
  *
- * 摄像头和图片识别都严格使用 `canvas -> ImageData -> jsQR`。本类不引用
+ * 摄像头和图片识别都严格使用 `canvas -> ImageData -> ZXing-C++ 3.1.1`。本类不引用
  * 浏览器原生检测 API，只负责设备生命周期、串行结果门控和统一错误。
  */
 export class ScannerController implements ScannerControllerLike {
   private readonly decode: QrDecoder;
+  private readonly prepare: () => Promise<void>;
   private readonly getUserMedia: (
     constraints: MediaStreamConstraints,
   ) => Promise<MediaStream>;
@@ -92,7 +137,12 @@ export class ScannerController implements ScannerControllerLike {
   private claimed = false;
 
   constructor(dependencies: ScannerControllerDependencies = {}) {
-    this.decode = dependencies.decode ?? (jsQR as QrDecoder);
+    let module: ImageModule;
+    this.prepare = dependencies.decode ? async () => {} : async () => {module = await prepareImageReader(dependencies.imageResources);};
+    this.decode = dependencies.decode ?? ((data, width, height) => {
+      const value = readPixels(module, data, width, height, 'QRCodeModel2')[0];
+      return value ? {data: value.text} : null;
+    });
     this.getUserMedia =
       dependencies.getUserMedia ??
       ((constraints) => {
@@ -197,6 +247,8 @@ export class ScannerController implements ScannerControllerLike {
 
       const canvas = this.createCanvas();
       const context = getCanvasContext(canvas);
+      await this.prepare();
+      if (this.disposed || generation !== this.generation) return;
       this.running = true;
       let lastScanAt = Number.NEGATIVE_INFINITY;
       const scanFrame = (timestamp: number) => {
@@ -288,10 +340,13 @@ export class ScannerController implements ScannerControllerLike {
 
     let bitmap: ImageBitmap | null = null;
     try {
+      await this.prepare();
       bitmap = await this.createBitmap(file);
       const canvas = this.createCanvas();
-      canvas.width = bitmap.width;
-      canvas.height = bitmap.height;
+      // 相册大图按比例取样，保留原入口可识别大照片的能力。
+      const scale = Math.min(1, 4096 / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
       const context = getCanvasContext(canvas);
       context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       const image = context.getImageData(0, 0, canvas.width, canvas.height);
@@ -340,9 +395,7 @@ export class ScannerController implements ScannerControllerLike {
 
   private decodeRaw(image: ImageData): string | null {
     return (
-      this.decode(image.data, image.width, image.height, {
-        inversionAttempts: 'attemptBoth',
-      })?.data ?? null
+      this.decode(image.data, image.width, image.height)?.data ?? null
     );
   }
 

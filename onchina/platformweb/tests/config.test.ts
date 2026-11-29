@@ -2,6 +2,7 @@
 import { expect, it } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 it('独立前端只保留必需根文件，公开入口指向当前唯一实现', () => {
   const root = resolve(import.meta.dirname, '../..');
   for (const folder of ['platformweb', 'registryweb', 'legislationweb', 'private/frontend', 'judicial/frontend']) {
@@ -12,7 +13,10 @@ it('独立前端只保留必需根文件，公开入口指向当前唯一实现'
     const lock = JSON.parse(readFileSync(join(frontend, 'package-lock.json'), 'utf8'));
     expect(lock.name).toBe(declared.name);
     expect(declared.scripts.typecheck).toContain('typecheck --frontend .');
-    expect(declared.scripts.test).toContain('test --frontend .');
+    const command = declared.scripts.test.split(/\s+/);
+    expect(command.slice(0, 3)).toEqual(['vitest', 'run', '--config']);
+    expect(command).toHaveLength(4);
+    expect(existsSync(resolve(frontend, command[3]))).toBe(true);
     for (const target of Object.values(declared.exports)) {
       // 仅供共享类型的入口使用标准types条件，不声明不存在的运行时对象。
       if (typeof target !== 'string') expect(Object.keys(target as object)).toEqual(['types']);
@@ -25,17 +29,22 @@ it('独立前端只保留必需根文件，公开入口指向当前唯一实现'
   expect(existsSync(join(root, 'tsconfig.json'))).toBe(false);
 });
 
-it('办证授权只属于运行期，构建无需启动宿主或配置证书', async () => {
-  const {manifest} = await import(new URL('../../../scripts/config.mjs', import.meta.url).href);
+// 配置只从公开声明读取，不导入已删除的编译实现或启动宿主。
+it('办证授权只属于运行期，公开配置不读取构建环境或配置代理', async () => {
+  const file = pathToFileURL(resolve(import.meta.dirname, '../../../scripts/config.mjs')).href;
+  const {manifest, describeConfiguration} = await import(/* @vite-ignore */ file);
   expect(manifest.runtime.certificate).toEqual({command:'onchina authorize-tls',input:'hidden-terminal',storage:'private-files'});
   expect(manifest.configuration.items.some((item: {name: string}) => item.name === 'ONCHINA_CERT_AUTHORIZATION')).toBe(false);
-  const {frontendConfiguration} = await import(new URL('../../../scripts/onchina.mjs', import.meta.url).href);
   const {vi} = await import('vitest');
-  vi.stubEnv('ONCHINA_BASE_URL','http://invalid-build-only.example');
+  const before = describeConfiguration();
+  vi.stubEnv('ONCHINA_BASE_URL','invalid-build-only');
   try {
-    const config = await frontendConfiguration(resolve(import.meta.dirname,'..'),{command:'build'});
-    expect(config.server.proxy).toBeUndefined();
-    expect(config.preview.proxy).toBeUndefined();
+    const config = describeConfiguration();
+    expect(config).toEqual(before);
+    expect(config).not.toHaveProperty('runtime');
+    expect(config).not.toHaveProperty('server');
+    expect(config).not.toHaveProperty('preview');
+    expect(Object.keys(config).sort()).toEqual(['configuration', 'product_id', 'schema']);
   } finally { vi.unstubAllEnvs(); }
 });
 

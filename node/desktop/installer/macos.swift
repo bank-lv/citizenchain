@@ -240,7 +240,11 @@ final class Installer: NSObject, NSApplicationDelegate, NSWindowDelegate {
             defer { try? files.removeItem(at: scratch) }
             let source: URL
             show(10, "正在验证安装包")
-            if let package {
+            if let package, package.pathExtension == "zip" {
+                try run("/usr/bin/ditto", ["-x", "-k", package.path, scratch.path])
+                source = scratch.appendingPathComponent("公民链.app/Contents/Helpers/citizenchain.app")
+                try installApp(source: source, target: target, requirement: requirement)
+            } else if let package {
                 let mount = scratch.appendingPathComponent("mount")
                 try files.createDirectory(at: mount, withIntermediateDirectories: false)
                 try run("/usr/bin/hdiutil", ["attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount.path, package.path])

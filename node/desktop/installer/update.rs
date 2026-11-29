@@ -48,7 +48,7 @@ fn version_parts(version: &str) -> Result<[u64; 3], String> {
 // GitHub传输文件名使用ASCII，中文显示名仍由同一平台和成功版本生成。
 fn installer_name(platform: &str, version: &str) -> Result<String, String> {
     let suffix = match platform {
-        "macOS" => "dmg",
+        "macOS" => "zip",
         "Windows" => "exe",
         "LinuxARM" | "LinuxAMD" => "deb",
         _ => return Err("安装包平台无效".into()),
