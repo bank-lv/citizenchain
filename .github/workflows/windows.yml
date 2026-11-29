@@ -107,7 +107,8 @@ jobs:
         node scripts/build.mjs windows
     - name: 验收模块产物与节点
       run: |
-        export ONCHINA_TEST_MODULE_ROOT="$CITIZENCHAIN_WORK_DIR/onchina-modules"
+        ONCHINA_TEST_MODULE_ROOT="$(node -p 'require("node:fs").realpathSync(require("node:path").join(process.env.CITIZENCHAIN_WORK_DIR, "onchina-modules"))')"
+        export ONCHINA_TEST_MODULE_ROOT
         export ONCHINA_TEST_MODULE_IDS='["registry","legislation","private","judicial"]'
         node --test --test-name-pattern='实际模块产物' onchina/platform/tests/structure.test.mjs
         npm --prefix onchina/platformweb test -- -t '实际IIFE装载'

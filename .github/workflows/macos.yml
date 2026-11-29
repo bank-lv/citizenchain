@@ -131,8 +131,6 @@ jobs:
         APPLE_PROFILE_BASE64: "${{ secrets.APPLE_PROFILE_BASE64 }}"
         APPLE_SIGNING_IDENTITY: 'Developer ID Application: WEI CHENG (MHYMVRN6FC)'
         APPLE_TEAM_ID: MHYMVRN6FC
-        APPLE_ID: "${{ secrets.APPLE_ID }}"
-        APPLE_PASSWORD: "${{ secrets.APPLE_PASSWORD }}"
     - name: 验收模块产物与节点
       run: |
         export ONCHINA_TEST_MODULE_ROOT="$CITIZENCHAIN_WORK_DIR/onchina-modules"
@@ -150,6 +148,11 @@ jobs:
         dir="$CITIZENCHAIN_WORK_DIR/artifact"
         app="$dir/公民链.app"
         wrapper="$CITIZENCHAIN_WORK_DIR/install/公民链.app"
+        for name in libecpg libecpg_compat libpgtypes libpq; do
+          lib="$app/Contents/Resources/postgres/macos/lib/$name.dylib"
+          if [[ ! -L "$lib" ]]; then codesign --force --timestamp --options runtime --sign "$APPLE_SIGNING_IDENTITY" "$lib"; fi
+        done
+        codesign --force --timestamp --options runtime --sign "$APPLE_SIGNING_IDENTITY" --entitlements node/Entitlements.plist "$app"
         codesign --verify --deep --strict "$app"
         mkdir -p "$wrapper/Contents/Helpers"
         ditto "$app/Contents/Resources/installer/安装公民链.app" "$wrapper"
