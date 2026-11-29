@@ -11,3 +11,5 @@ export {
 } from './scanner';
 export { ScannerView, type ScannerViewProps } from './ScannerView';
 export {SigningQr, QrSession, createQrAssembler, loadQrTransport, type QrProfile} from './qr';
+
+export {readImage, type ImageResult, type ImageResources} from './scanner';

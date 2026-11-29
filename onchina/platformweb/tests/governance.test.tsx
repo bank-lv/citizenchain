@@ -339,7 +339,7 @@ describe('通用链签名二维码传输回归', () => {
             await c.React.act(async()=>c.root.render(c.React.createElement(LoginView)));await c.flush();await c.flush();
             for(const text of ['统一扫码登录','请使用「公民钱包」中的账户码生成挑战码，再由同一钱包签名登录。','登录用户','生成的登录挑战码，仅该钱包账户可以签名。','扫描登录用户身份CID号绑定的钱包账户码，核对用户的链上身份和有效任职后生成登录挑战码。'])expect(document.body.textContent).toContain(text);
             const placeholder=()=>document.querySelector<SVGElement>('[aria-hidden="true"] svg');
-            expect(placeholder()).not.toBeNull();expect(placeholder()!.querySelector('path[fill="#007A74"]')).not.toBeNull();expect(placeholder()!.closest<HTMLElement>('[aria-hidden]')!.style.filter).toContain('blur(3px)');expect(c.calls).toEqual([]);
+            expect(placeholder()).not.toBeNull();const placeholderSize=Number(placeholder()!.getAttribute('width'));expect(placeholderSize).toBeGreaterThanOrEqual(280);expect(placeholderSize).toBeLessThanOrEqual(320);expect(placeholder()!.closest('.citizen-qr')).not.toBeNull();expect(placeholder()!.querySelector('path[fill="#007A74"]')).not.toBeNull();expect(placeholder()!.closest<HTMLElement>('[aria-hidden]')!.style.filter).toContain('blur(3px)');expect(c.calls).toEqual([]);
             const scan=()=>[...document.querySelectorAll('button')].find(button=>button.textContent==='识别账户码')!;
             expect(scan().disabled).toBe(false);await c.click('识别账户码');expect(c.camera.active).toBe(true);
             await c.React.act(async()=>{await c.camera.detect!('ONCHINA_QR_PLACEHOLDER');});await c.flush();expect(c.calls).toEqual([]);expect(scan().disabled).toBe(false);
@@ -350,6 +350,9 @@ describe('通用链签名二维码传输回归', () => {
             expect(scan().disabled).toBe(true);expect(c.camera.active).toBe(false);expect(c.calls).toHaveLength(1);expect(c.calls[0]).toContain('/api/admin/auth/qr/sign-request');
             expect(JSON.parse(String(c.fetcher.mock.calls[0]![1]?.body)).identityQr).toBe(raw);
             await c.React.act(async()=>release(new Response(JSON.stringify({code:0,data:{challengeId:'login-ui-test',challengePayload:'synthetic-challenge',loginQrPayload:'SYNTHETIC_LOGIN_REQUEST',origin:'https://onchina.example.invalid',domain:'onchina.example.invalid',sessionId:'synthetic-session',expiresAt:Math.floor(Date.now()/1000)+300}}),{headers:{'content-type':'application/json'}})));await c.flush();await c.flush();
+            const challengeSvg=document.querySelector('.citizen-qr svg')!;const challengeSize=Number(challengeSvg.getAttribute('width'));expect(challengeSize).toBeGreaterThanOrEqual(280);expect(challengeSize).toBeLessThanOrEqual(320);expect(challengeSvg.getAttribute('height')).toBe(String(challengeSize));
+            // 同一320px空间内按整模块对齐，内容不同只允许不足一模块的取整差。
+            expect(Math.abs(challengeSize-placeholderSize)).toBeLessThan(41);
             expect(document.body.textContent).toContain('300秒');expect(document.body.textContent).not.toContain('有效期至');expect(document.body.textContent).not.toContain(account(3).slice(0,8));
             const clock=vi.spyOn(Date,'now').mockReturnValue(Date.now()+2000);await new Promise(resolve=>setTimeout(resolve,1050));await c.flush();expect(document.body.textContent).toContain('298秒');clock.mockRestore();
             expect(placeholder()).toBeNull();expect([...document.querySelectorAll('button')].find(button=>button.textContent==='扫描签名响应')!.disabled).toBe(false);

@@ -10,7 +10,7 @@
     "dev": "npm run build && npm run preview",
     "dev:raw": "node ../../scripts/onchina.mjs dev --frontend .",
     "build": "node ../../scripts/onchina.mjs build --frontend .",
-    "test": "node ../../scripts/onchina.mjs test --frontend .",
+    "test": "vitest run --config ../../node/frontend/tests/vitest.ts",
     "typecheck": "node ../../scripts/onchina.mjs typecheck --frontend .",
     "preview": "node ../../scripts/onchina.mjs preview --frontend ."
   },

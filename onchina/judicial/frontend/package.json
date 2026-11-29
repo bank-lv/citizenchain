@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "node ../../../scripts/onchina.mjs build --frontend .",
-    "test": "node ../../../scripts/onchina.mjs test --frontend .",
+    "test": "vitest run --config ../../../node/frontend/tests/vitest.ts",
     "typecheck": "node ../../../scripts/onchina.mjs typecheck --frontend ."
   },
   "dependencies": {

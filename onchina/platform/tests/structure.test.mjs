@@ -177,15 +177,40 @@ test('宿主生产装配和公开前端不再静态编译其他业务模块',()=
 test('实际模块产物的程序声明与JS/CSS首行逐项一致', {skip: !process.env.ONCHINA_TEST_MODULE_ROOT}, async()=>{
  const directory=process.env.ONCHINA_TEST_MODULE_ROOT;
  assert.ok(isAbsolute(directory));assert.equal(realpathSync(directory),directory);
- const {buildTargets,validateDescription}=await import('../../../scripts/onchina.mjs');
- const targets=buildTargets(root,cargoMetadata());
+ // Cargo及模块自己的--describe是产物真源，不重建已删除编译脚本的帮助函数。
+ const cargo=cargoMetadata();assert.equal(cargo.version,1);
+ assert.ok(Array.isArray(cargo.workspace_members));
+ const packages=cargo.packages;
  const ids=JSON.parse(process.env.ONCHINA_TEST_MODULE_IDS||'null');
  assert.ok(Array.isArray(ids)&&ids.length>0&&new Set(ids).size===ids.length,'必须交付所选实际模块ID');
  for(const id of ids){
-  assert.ok(typeof id==='string'&&targets.has(id)&&id!=='platform','实际Cargo模块目标');
-  const target=targets.get(id),base=join(directory,id),executable=join(base,target.name+(process.platform==='win32'?'.exe':''));
+  assert.ok(typeof id==='string'&&Object.hasOwn(layout.moduleTargets,id)&&id!=='platform','实际Cargo模块目标');
+  const manifest=join(onchina,id,'Cargo.toml');
+  const pkg=packages.find(value=>resolve(value.manifest_path)===manifest);assert.ok(pkg,id);
+  assert.ok(cargo.workspace_members.includes(pkg.id));
+  const binaries=pkg.targets.filter(value=>value.kind.includes('bin'));assert.equal(binaries.length,1,id);
+  const target=binaries[0];assert.equal(target.name,'onchina-'+id);
+  assert.ok(isAbsolute(target.src_path)&&existsSync(target.src_path));
+  assert.equal(realpathSync(target.src_path),target.src_path);
+  assert.ok(relative(dirname(manifest),target.src_path).split(sep).every(part=>part&&part!=='..'));
+  const frontend=resolve(dirname(manifest),pkg.metadata.onchina.frontend);
+  assert.equal(realpathSync(frontend),frontend);
+  assert.ok(relative(onchina,frontend).split(sep).every(part=>part&&part!=='..'));
+  const frontendPackage=JSON.parse(readFileSync(join(frontend,'package.json'),'utf8'));
+  assert.equal(frontendPackage.version,pkg.version);assert.ok(frontendPackage.exports);
+  const base=join(directory,id),executable=join(base,target.name+(process.platform==='win32'?'.exe':''));
   assert.equal(realpathSync(base),base);assert.equal(realpathSync(executable),executable);
-  const description=validateDescription(JSON.parse(execFileSync(executable,['--describe'],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024})),target);
+  const description=JSON.parse(execFileSync(executable,['--describe'],{encoding:'utf8',timeout:10000,maxBuffer:1024*1024}));
+  assert.equal(description.id,id);assert.equal(description.version,pkg.version);
+  assert.match(description.version,/^\d+\.\d+\.\d+$/u);
+  assert.ok(Number.isSafeInteger(description.interface_version));
+  const version=/pub(?:\(crate\))? const MODULE_INTERFACE_VERSION: u32 = (\d+);/u.exec(source('platform/modules/model.rs'));
+  assert.ok(version,'公共接口版本真源');assert.equal(description.interface_version,Number(version[1]));
+  assert.ok(typeof description.frontend_source==='string'&&description.frontend_source.startsWith('frontend/'));
+  assert.ok(description.frontend_source.split(/[\\/]/u).every(part=>part&&part!=='.'&&part!=='..'));
+  assert.ok(Array.isArray(description.frontend_exports)&&description.frontend_exports.length>0);
+  assert.equal(new Set(description.frontend_exports).size,description.frontend_exports.length);
+  assert.ok(description.frontend_exports.every(value=>typeof value==='string'&&/^[A-Za-z0-9_]+$/u.test(value)));
   for(const name of ['module.js','module.css']){
    const path=join(base,'frontend',name);assert.equal(realpathSync(path),path);
    const header=readFileSync(path,'utf8').split(/\r?\n/u)[0];
