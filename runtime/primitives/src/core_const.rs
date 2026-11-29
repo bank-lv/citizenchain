@@ -20,8 +20,8 @@ const _: () = {
 pub const CC58_FORMAT: u16 = 2027; // 地址格式前缀（CC58）
 /// Ethereum交易签名使用的ChainId，与CC58地址格式及chain spec标识分别管理。
 pub const ETHEREUM_CHAIN_ID: u64 = 2027;
-pub const CHAIN_NAME: &str = "CitizenChain"; // 链显示名称
-pub const CHAIN_ID: &str = "citizenchain"; // 链唯一 ID（chain spec id）
+pub const CHAIN_NAME: &str = "CitizenChainCN"; // 链显示名称
+pub const CHAIN_ID: &str = "citizenchain-cn"; // 链唯一 ID（chain spec id）
 pub const SUPPORT_URL: &str = "https://www.crcfrcn.com"; // 官方支持网址
 pub const BLOCK_HASH_COUNT: u32 = 2400; // 最近区块哈希保留数量
 pub const NORMAL_DISPATCH_PERCENT: u32 = 75; // 普通交易可用区块权重比例
