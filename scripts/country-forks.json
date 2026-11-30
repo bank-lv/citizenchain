@@ -590,7 +590,7 @@
     },
     {
       "countryCode": "NO",
-      "organization": "norges-bank",
+      "organization": "norges-bank-no",
       "repository": "citizenchain"
     },
     {
@@ -645,7 +645,7 @@
     },
     {
       "countryCode": "QA",
-      "organization": "qcb",
+      "organization": "qcb-qa",
       "repository": "citizenchain"
     },
     {
